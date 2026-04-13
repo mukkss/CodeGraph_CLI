@@ -1,0 +1,71 @@
+package store
+
+import (
+	"database/sql"
+	"sync"
+
+	"github.com/mukkss/CodeGraph_CLI/internal/config"
+	_ "modernc.org/sqlite"
+)
+
+var (
+	db   *sql.DB
+	once sync.Once
+)
+
+func DB() (*sql.DB, error) {
+	var err error
+
+	once.Do(func() {
+		cfg, e := config.Load()
+		if e != nil {
+			err = e
+			return
+		}
+
+		db, err = sql.Open("sqlite", cfg.DBPath)
+		if err != nil {
+			return
+		}
+
+		db.SetMaxOpenConns(1)
+	})
+
+	return db, err
+}
+
+func InitDB(path string) error {
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	schema := `
+	CREATE TABLE IF NOT EXISTS files (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		path TEXT UNIQUE,
+		language TEXT,
+		hash TEXT,
+		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS symbols (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		file_id INTEGER,
+		name TEXT,
+		kind TEXT,
+		line INTEGER
+	);
+
+	CREATE TABLE IF NOT EXISTS edges (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		from_symbol INTEGER,
+		to_symbol INTEGER,
+		type TEXT
+	);
+	`
+
+	_, err = conn.Exec(schema)
+	return err
+}
