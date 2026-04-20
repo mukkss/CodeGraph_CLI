@@ -16,27 +16,31 @@ func ClearSymbolsForFile(path string) error {
 	return err
 }
 
-func InsertSymbol(path, name, kind string, line int) error {
+func InsertSymbol(path, name, kind string, line int, startLine, startCol, endLine, endCol int) error {
 	db, err := DB()
 	if err != nil {
 		return err
 	}
 
 	_, err = db.Exec(`
-	INSERT INTO symbols(file_id, name, kind, line)
-	SELECT id, ?, ?, ?
+	INSERT INTO symbols(file_id, name, kind, line, start_line, start_col, end_line, end_col)
+	SELECT id, ?, ?, ?, ?, ?, ?, ?
 	FROM files
 	WHERE path = ?
-	`, name, kind, line, path)
+	`, name, kind, line, startLine, startCol, endLine, endCol, path)
 
 	return err
 }
 
 func ListSymbols() ([]struct {
-	Kind string
-	Name string
-	Path string
-	Line int
+	Kind      string
+	Name      string
+	Path      string
+	Line      int
+	StartLine int
+	StartCol  int
+	EndLine   int
+	EndCol    int
 }, error) {
 	db, err := DB()
 	if err != nil {
@@ -44,7 +48,7 @@ func ListSymbols() ([]struct {
 	}
 
 	rows, err := db.Query(`
-	SELECT s.kind, s.name, f.path, s.line
+	SELECT s.kind, s.name, f.path, s.line, s.start_line, s.start_col, s.end_line, s.end_col
 	FROM symbols s
 	JOIN files f ON f.id = s.file_id
 	ORDER BY f.path, s.line
@@ -55,21 +59,29 @@ func ListSymbols() ([]struct {
 	defer rows.Close()
 
 	var out []struct {
-		Kind string
-		Name string
-		Path string
-		Line int
+		Kind      string
+		Name      string
+		Path      string
+		Line      int
+		StartLine int
+		StartCol  int
+		EndLine   int
+		EndCol    int
 	}
 
 	for rows.Next() {
 		var x struct {
-			Kind string
-			Name string
-			Path string
-			Line int
+			Kind      string
+			Name      string
+			Path      string
+			Line      int
+			StartLine int
+			StartCol  int
+			EndLine   int
+			EndCol    int
 		}
 
-		rows.Scan(&x.Kind, &x.Name, &x.Path, &x.Line)
+		rows.Scan(&x.Kind, &x.Name, &x.Path, &x.Line, &x.StartLine, &x.StartCol, &x.EndLine, &x.EndCol)
 		out = append(out, x)
 	}
 

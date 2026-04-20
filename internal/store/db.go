@@ -55,7 +55,11 @@ func InitDB(path string) error {
 		file_id INTEGER,
 		name TEXT,
 		kind TEXT,
-		line INTEGER
+		line INTEGER,
+		start_line INTEGER,
+		start_col INTEGER,
+		end_line INTEGER,
+		end_col INTEGER
 	);
 
 	CREATE TABLE IF NOT EXISTS edges (
