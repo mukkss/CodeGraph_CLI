@@ -1,11 +1,14 @@
 package cmd
 
 import (
+	"os"
 	"fmt"
 
 	"github.com/mukkss/CodeGraph_CLI/internal/scanner"
 	"github.com/mukkss/CodeGraph_CLI/internal/store"
 	"github.com/mukkss/CodeGraph_CLI/internal/logger"
+	"github.com/mukkss/CodeGraph_CLI/internal/parser"
+	"github.com/mukkss/CodeGraph_CLI/internal/adapters"
 	"github.com/spf13/cobra"
 )
 
@@ -46,7 +49,12 @@ var buildCmd = &cobra.Command{
 		updated := 0
 		skipped := 0
 
-		_ = store.ClearEdges()
+		// Initialize parser engine
+		engine := parser.NewEngine()
+		engine.RegisterAdapter("go", &adapters.GoAdapter{})
+		engine.RegisterAdapter("python", &adapters.PythonAdapter{})
+		engine.RegisterAdapter("typescript", &adapters.TypeScriptAdapter{})
+		engine.RegisterAdapter("javascript", &adapters.TypeScriptAdapter{}) // Use TS adapter for JS too
 
 		for _, f := range files {
 
@@ -72,27 +80,36 @@ var buildCmd = &cobra.Command{
 
 			_ = store.ClearSymbolsForFile(f.Path)
 
-			if f.Language == "go" {
+			content, err := os.ReadFile(f.Path)
+			if err != nil {
+				logger.Log.Warn().Str("path", f.Path).Err(err).Msg("failed to read file")
+				continue
+			}
 
-				symbols, _ := scanner.ExtractGoSymbols(f.Path)
+			symbols, calls, err := engine.Parse(cmd.Context(), f.Language, f.Path, content)
+			if err != nil {
+				logger.Log.Warn().Str("path", f.Path).Str("lang", f.Language).Err(err).Msg("failed to parse file")
+				continue
+			}
 
-				for _, s := range symbols {
-					_ = store.InsertSymbol(
-						f.Path,
-						s.Name,
-						s.Kind,
-						s.Line,
-					)
-				}
+			for _, s := range symbols {
+				_ = store.InsertSymbol(
+					f.Path,
+					s.Name,
+					string(s.Kind),
+					s.Line,
+					s.Range.StartLine,
+					s.Range.StartCol,
+					s.Range.EndLine,
+					s.Range.EndCol,
+				)
+			}
 
-				calls, _ := scanner.ExtractGoCalls(f.Path)
-
-				for _, c := range calls {
-					_ = store.InsertCallEdge(
-						c.Caller,
-						c.Callee,
-					)
-				}
+			for _, c := range calls {
+				_ = store.InsertCallEdge(
+					c.Caller,
+					c.Callee,
+				)
 			}
 		}
 
