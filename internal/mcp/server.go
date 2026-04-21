@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 
+	ctxengine "github.com/mukkss/CodeGraph_CLI/internal/context"
+	"github.com/mukkss/CodeGraph_CLI/internal/drift"
 	"github.com/mukkss/CodeGraph_CLI/internal/store"
 )
 
@@ -157,6 +159,27 @@ func allTools() []Tool {
 				Type: "object",
 			},
 		},
+		{
+			Name:        "get_context",
+			Description: "Generate AI-ready minimal context for a task. Returns only the files and symbols most relevant to the given task description — use this to reduce token usage before starting any coding task.",
+			InputSchema: InputSchema{
+				Type: "object",
+				Properties: map[string]Property{
+					"task": {
+						Type:        "string",
+						Description: "Natural language description of the task, e.g. 'fix login bug' or 'refactor database layer'",
+					},
+				},
+				Required: []string{"task"},
+			},
+		},
+		{
+			Name:        "detect_drift",
+			Description: "Run architectural drift analysis on the repository. Detects circular dependencies, god files, and coupling regressions compared to the previous snapshot.",
+			InputSchema: InputSchema{
+				Type: "object",
+			},
+		},
 	}
 }
 
@@ -200,6 +223,18 @@ func dispatchTool(name string, rawArgs json.RawMessage) (string, error) {
 
 	case "list_files":
 		return toolListFiles()
+
+	case "get_context":
+		var args struct {
+			Task string `json:"task"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil || args.Task == "" {
+			return "", fmt.Errorf("task argument required")
+		}
+		return toolGetContext(args.Task)
+
+	case "detect_drift":
+		return toolDetectDrift()
 
 	default:
 		return "", fmt.Errorf("unknown tool: %s", name)
@@ -303,7 +338,22 @@ func toolListFiles() (string, error) {
 	return sb.String(), nil
 }
 
-// --- Main server loop ---
+func toolGetContext(task string) (string, error) {
+	result, err := ctxengine.Generate(task)
+	if err != nil {
+		return "", err
+	}
+	return result.Summary, nil
+}
+
+func toolDetectDrift() (string, error) {
+	report, err := drift.Analyze()
+	if err != nil {
+		return "", err
+	}
+	return drift.RenderReport(report), nil
+}
+
 
 func sendResponse(enc *json.Encoder, resp Response) {
 	_ = enc.Encode(resp)
