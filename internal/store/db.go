@@ -68,6 +68,16 @@ func InitDB(path string) error {
 		to_symbol INTEGER,
 		type TEXT
 	);
+
+	CREATE TABLE IF NOT EXISTS snapshots (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		file_count INTEGER,
+		symbol_count INTEGER,
+		edge_count INTEGER,
+		god_file_count INTEGER,
+		cycle_count INTEGER,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
 	`
 
 	_, err = conn.Exec(schema)
