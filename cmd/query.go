@@ -8,8 +8,14 @@ import (
 )
 
 var queryCmd = &cobra.Command{
-	Use:   "query",
-	Short: "Query indexed repository data",
+	Use:    "query",
+	Short:  "Advanced graph queries (subcommands: files, symbols, callers, callees)",
+	Hidden: true, // internal/debug — use top-level commands instead
+	Long: `Low-level graph query subcommands for scripting and debugging.
+
+For everyday use, prefer the top-level commands:
+  codegraph callers <symbol>
+  codegraph impact <symbol>`,
 }
 
 var queryFilesCmd = &cobra.Command{
