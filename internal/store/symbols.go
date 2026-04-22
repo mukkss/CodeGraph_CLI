@@ -87,3 +87,32 @@ func ListSymbols() ([]struct {
 
 	return out, nil
 }
+
+// GetFilesForSymbols returns distinct file paths containing any of the given symbol names.
+func GetFilesForSymbols(names []string) ([]string, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	db, err := DB()
+	if err != nil {
+		return nil, err
+	}
+
+	seen := map[string]bool{}
+	var paths []string
+
+	for _, name := range names {
+		var path string
+		err := db.QueryRow(`
+		SELECT f.path FROM symbols s
+		JOIN files f ON f.id = s.file_id
+		WHERE s.name = ? LIMIT 1
+		`, name).Scan(&path)
+		if err == nil && !seen[path] {
+			seen[path] = true
+			paths = append(paths, path)
+		}
+	}
+
+	return paths, nil
+}
