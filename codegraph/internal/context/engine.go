@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/mukkss/CodeGraph_CLI/internal/store"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 )
 
 // SymbolMatch holds a symbol relevant to the task

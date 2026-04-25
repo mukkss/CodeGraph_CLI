@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
-	"github.com/mukkss/CodeGraph_CLI/internal/config"
-	"github.com/mukkss/CodeGraph_CLI/internal/logger"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/config"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/logger"
 	"github.com/spf13/cobra"
 )
 

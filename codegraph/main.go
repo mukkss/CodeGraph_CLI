@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/mukkss/CodeGraph_CLI/cmd"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/cmd"
 )
 
 func main() {

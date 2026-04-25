@@ -1,7 +1,7 @@
 package cmd
 
 import (
-	"github.com/mukkss/CodeGraph_CLI/internal/mcp"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/mcp"
 	"github.com/spf13/cobra"
 )
 

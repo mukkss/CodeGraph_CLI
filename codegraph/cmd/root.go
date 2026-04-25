@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mukkss/CodeGraph_CLI/internal/logger"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/logger"
 	"github.com/spf13/cobra"
 )
 

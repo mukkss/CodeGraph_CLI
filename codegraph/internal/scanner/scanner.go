@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mukkss/CodeGraph_CLI/internal/config"
-	"github.com/mukkss/CodeGraph_CLI/internal/models"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/config"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/models"
 )
 
 func Scan(root string) ([]models.FileRecord, error) {

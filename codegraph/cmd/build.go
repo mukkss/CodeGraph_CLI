@@ -6,11 +6,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/mukkss/CodeGraph_CLI/internal/adapters"
-	"github.com/mukkss/CodeGraph_CLI/internal/logger"
-	"github.com/mukkss/CodeGraph_CLI/internal/parser"
-	"github.com/mukkss/CodeGraph_CLI/internal/scanner"
-	"github.com/mukkss/CodeGraph_CLI/internal/store"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/adapters"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/logger"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/parser"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/scanner"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 	"github.com/spf13/cobra"
 )
 

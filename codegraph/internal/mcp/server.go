@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	ctxengine "github.com/mukkss/CodeGraph_CLI/internal/context"
-	"github.com/mukkss/CodeGraph_CLI/internal/drift"
-	"github.com/mukkss/CodeGraph_CLI/internal/store"
+	ctxengine "github.com/mukkss/CodeGraph_CLI/codegraph/internal/context"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/drift"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 )
 
 // --- JSON-RPC types ---

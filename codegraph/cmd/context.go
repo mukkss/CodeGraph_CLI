@@ -3,7 +3,7 @@ package cmd
 import (
 	"fmt"
 
-	ctx "github.com/mukkss/CodeGraph_CLI/internal/context"
+	ctx "github.com/mukkss/CodeGraph_CLI/codegraph/internal/context"
 	"github.com/spf13/cobra"
 )
 

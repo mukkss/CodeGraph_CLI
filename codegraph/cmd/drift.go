@@ -3,7 +3,7 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/mukkss/CodeGraph_CLI/internal/drift"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/drift"
 	"github.com/spf13/cobra"
 )
 

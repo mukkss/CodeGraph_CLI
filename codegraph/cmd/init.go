@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mukkss/CodeGraph_CLI/internal/config"
-	"github.com/mukkss/CodeGraph_CLI/internal/store"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/config"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 	"github.com/spf13/cobra"
 )
 

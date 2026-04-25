@@ -8,7 +8,7 @@ before:
 
 builds:
   - id: codegraph
-    main: .
+    main: ./codegraph
     binary: codegraph
     env:
       - CGO_ENABLED=1
@@ -18,9 +18,9 @@ builds:
       - amd64
     ldflags:
       - -s -w
-      - -X github.com/mukkss/CodeGraph_CLI/cmd.Version={{.Version}}
-      - -X github.com/mukkss/CodeGraph_CLI/cmd.Commit={{.Commit}}
-      - -X github.com/mukkss/CodeGraph_CLI/cmd.Date={{.Date}}
+      - -X github.com/mukkss/CodeGraph_CLI/codegraph/cmd.Version={{.Version}}
+      - -X github.com/mukkss/CodeGraph_CLI/codegraph/cmd.Commit={{.Commit}}
+      - -X github.com/mukkss/CodeGraph_CLI/codegraph/cmd.Date={{.Date}}
 
 archives:
   - id: default

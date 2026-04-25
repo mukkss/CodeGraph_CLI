@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"sync"
 
-	"github.com/mukkss/CodeGraph_CLI/internal/config"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/config"
 	_ "modernc.org/sqlite"
 )
 

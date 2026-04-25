@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mukkss/CodeGraph_CLI/internal/store"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 )
 
 // --- Thresholds ---

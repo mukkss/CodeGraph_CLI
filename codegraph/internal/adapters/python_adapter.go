@@ -1,7 +1,7 @@
 package adapters
 
 import (
-	"github.com/mukkss/CodeGraph_CLI/internal/parser"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/parser"
 	sitter "github.com/smacker/go-tree-sitter"
 	"github.com/smacker/go-tree-sitter/python"
 )
