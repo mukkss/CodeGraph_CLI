@@ -34,6 +34,33 @@ func DB() (*sql.DB, error) {
 	return db, err
 }
 
+func WithTx(fn func(*sql.Tx) error) error {
+	db, err := DB()
+	if err != nil {
+		return err
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		if p := recover(); p != nil {
+			tx.Rollback()
+			panic(p)
+		}
+	}()
+
+	if err := fn(tx); err != nil {
+		tx.Rollback()
+		return err
+	}
+
+	return tx.Commit()
+}
+
+
 func InitDB(path string) error {
 	conn, err := sql.Open("sqlite", path)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/adapters"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/logger"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/models"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/parser"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/scanner"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
@@ -26,21 +27,33 @@ func runBuildEngine(ctx context.Context, forceAll bool) error {
 		return err
 	}
 
-	// Build a current path→hash map
-	current := map[string]string{}
+	// 1. Filter files that need processing
+	var toProcess []models.FileRecord
+	skipped := 0
 	for _, f := range files {
-		current[f.Path] = f.Hash
+		oldHash, err := store.GetFileHash(f.Path)
+		if err != nil {
+			return err
+		}
+		if !forceAll && oldHash == f.Hash {
+			skipped++
+			continue
+		}
+		toProcess = append(toProcess, f)
 	}
 
-	// Delete stale files
+	// 2. Delete stale files
 	indexed, err := store.GetIndexedPaths()
 	if err != nil {
 		return err
 	}
-
+	current := map[string]bool{}
+	for _, f := range files {
+		current[f.Path] = true
+	}
 	deleted := 0
 	for _, path := range indexed {
-		if _, ok := current[path]; !ok {
+		if !current[path] {
 			if err := store.DeleteFile(path); err != nil {
 				return err
 			}
@@ -48,68 +61,81 @@ func runBuildEngine(ctx context.Context, forceAll bool) error {
 		}
 	}
 
-	// Set up the parser engine
+	if len(toProcess) == 0 {
+		printSummary(len(files), 0, skipped, deleted, 0, time.Since(start))
+		return nil
+	}
+
+	// 3. Set up parallel parsing
+	numWorkers := 4 // Hardcoded for now, could be runtime.NumCPU()
+	type result struct {
+		file    models.FileRecord
+		symbols []parser.Symbol
+		calls   []parser.Call
+		err     error
+	}
+
+	jobs := make(chan models.FileRecord, len(toProcess))
+	results := make(chan result, len(toProcess))
+
+	// Start workers
 	engine := parser.NewEngine()
 	engine.RegisterAdapter("go", &adapters.GoAdapter{})
 	engine.RegisterAdapter("python", &adapters.PythonAdapter{})
 	engine.RegisterAdapter("typescript", &adapters.TypeScriptAdapter{})
 	engine.RegisterAdapter("javascript", &adapters.TypeScriptAdapter{})
 
-	updated := 0
-	skipped := 0
-	symbolsUpdated := 0
+	for w := 0; w < numWorkers; w++ {
+		go func() {
+			for f := range jobs {
+				content, err := os.ReadFile(f.Path)
+				if err != nil {
+					results <- result{file: f, err: err}
+					continue
+				}
+				symbols, calls, err := engine.Parse(ctx, f.Language, f.Path, content)
+				results <- result{f, symbols, calls, err}
+			}
+		}()
+	}
 
-	for _, f := range files {
-		oldHash, err := store.GetFileHash(f.Path)
-		if err != nil {
-			return err
+	// Push jobs
+	for _, f := range toProcess {
+		jobs <- f
+	}
+	close(jobs)
+
+	// 4. Collect and save results sequentially (SQLite safety)
+	updated := 0
+	symbolsUpdated := 0
+	for i := 0; i < len(toProcess); i++ {
+		res := <-results
+		if res.err != nil {
+			logger.Log.Warn().Str("path", res.file.Path).Err(res.err).Msg("failed to process file")
+			continue
 		}
 
-		// Skip unchanged files unless forced
-		if !forceAll && oldHash == f.Hash {
-			skipped++
+		err := store.SaveFileResults(res.file.Path, res.file.Language, res.file.Hash, res.symbols, res.calls)
+		if err != nil {
+			logger.Log.Error().Str("path", res.file.Path).Err(err).Msg("failed to save results")
 			continue
 		}
 
 		updated++
-
-		if err := store.UpsertFile(f.Path, f.Language, f.Hash); err != nil {
-			return err
-		}
-
-		_ = store.ClearSymbolsForFile(f.Path)
-
-		content, err := os.ReadFile(f.Path)
-		if err != nil {
-			logger.Log.Warn().Str("path", f.Path).Err(err).Msg("failed to read file")
-			continue
-		}
-
-		symbols, calls, err := engine.Parse(ctx, f.Language, f.Path, content)
-		if err != nil {
-			logger.Log.Warn().Str("path", f.Path).Str("lang", f.Language).Err(err).Msg("failed to parse file")
-			continue
-		}
-
-		for _, s := range symbols {
-			_ = store.InsertSymbol(f.Path, s.Name, string(s.Kind), s.Line,
-				s.Range.StartLine, s.Range.StartCol, s.Range.EndLine, s.Range.EndCol)
-			symbolsUpdated++
-		}
-
-		for _, c := range calls {
-			_ = store.InsertCallEdge(c.Caller, c.Callee)
-		}
+		symbolsUpdated += len(res.symbols)
 	}
 
-	elapsed := time.Since(start).Round(time.Millisecond)
-	fmt.Printf("Scanned  : %d files\n", len(files))
-	fmt.Printf("Updated  : %d  |  Skipped: %d  |  Deleted: %d\n", updated, skipped, deleted)
-	fmt.Printf("Symbols  : %d updated\n", symbolsUpdated)
-	fmt.Printf("Elapsed  : %s\n", elapsed)
-
+	printSummary(len(files), updated, skipped, deleted, symbolsUpdated, time.Since(start))
 	return nil
 }
+
+func printSummary(total, updated, skipped, deleted, symbols int, elapsed time.Duration) {
+	fmt.Printf("Scanned  : %d files\n", total)
+	fmt.Printf("Updated  : %d  |  Skipped: %d  |  Deleted: %d\n", updated, skipped, deleted)
+	fmt.Printf("Symbols  : %d updated\n", symbols)
+	fmt.Printf("Elapsed  : %s\n", elapsed.Round(time.Millisecond))
+}
+
 
 // build — full rebuild (forces all files regardless of hash)
 var buildCmd = &cobra.Command{
