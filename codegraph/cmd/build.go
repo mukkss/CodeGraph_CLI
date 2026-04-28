@@ -142,10 +142,22 @@ var buildCmd = &cobra.Command{
 	Use:   "build",
 	Short: "Full rebuild of the repository graph",
 	Long: `Parses all source files and rebuilds the complete code graph from scratch.
-Use 'update' for faster incremental refreshes after small changes.`,
+Use 'update' for faster incremental refreshes after small changes.
+
+Add --with-embeddings to also generate semantic vectors in one step:
+  codegraph build --with-embeddings`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		logger.Log.Info().Msg("starting full build")
-		return runBuildEngine(cmd.Context(), true)
+		if err := runBuildEngine(cmd.Context(), true); err != nil {
+			return err
+		}
+
+		withEmbeddings, _ := cmd.Flags().GetBool("with-embeddings")
+		if withEmbeddings {
+			fmt.Println()
+			return runEmbedPipeline(cmd.Context())
+		}
+		return nil
 	},
 }
 
@@ -171,6 +183,7 @@ Falls back to a full build if no graph exists yet.`,
 }
 
 func init() {
+	buildCmd.Flags().Bool("with-embeddings", false, "Also generate semantic embeddings after building the graph (requires Ollama)")
 	rootCmd.AddCommand(buildCmd)
 	rootCmd.AddCommand(updateCmd)
 }

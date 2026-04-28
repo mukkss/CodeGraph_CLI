@@ -22,9 +22,23 @@ const (
 const LegacyConfigFile = ".codegraph.yaml"
 
 type Config struct {
-	DBPath    string   `mapstructure:"db_path"`
-	Ignore    []string `mapstructure:"ignore"`
-	Languages []string `mapstructure:"languages"`
+	DBPath     string          `mapstructure:"db_path"`
+	Ignore     []string        `mapstructure:"ignore"`
+	Languages  []string        `mapstructure:"languages"`
+	Security   SecurityConfig  `mapstructure:"security"`
+	Embeddings EmbeddingConfig `mapstructure:"embeddings"`
+}
+
+type EmbeddingConfig struct {
+	Provider  string `mapstructure:"provider"`
+	Model     string `mapstructure:"model"`
+	BaseURL   string `mapstructure:"base_url"`
+	BatchSize int    `mapstructure:"batch_size"`
+}
+
+type SecurityConfig struct {
+	SensitivePatterns []string `mapstructure:"sensitive_patterns"`
+	AuthPatterns      []string `mapstructure:"auth_patterns"`
 }
 
 const defaultConfig = `db_path: .codegraph/graph.db
@@ -42,6 +56,27 @@ languages:
   - javascript
   - typescript
   - java
+
+security:
+  sensitive_patterns:
+    - db
+    - password
+    - secret
+    - token
+    - sensitive
+    - private_key
+  auth_patterns:
+    - auth
+    - login
+    - session
+    - validate
+    - permission
+
+embeddings:
+  provider: ollama
+  model: nomic-embed-text
+  base_url: http://localhost:11434
+  batch_size: 20
 `
 
 // ConfigPath returns the canonical path to the config file.
