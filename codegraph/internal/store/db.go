@@ -105,6 +105,17 @@ func InitDB(path string) error {
 		cycle_count INTEGER,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
+
+	CREATE TABLE IF NOT EXISTS embeddings (
+		qualified_name TEXT PRIMARY KEY,
+		node_kind      TEXT,
+		file_path      TEXT,
+		content_hash   TEXT,
+		model_name     TEXT,
+		dimension      INTEGER,
+		vector         BLOB,
+		updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
 	`
 
 	_, err = conn.Exec(schema)
