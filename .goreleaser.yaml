@@ -19,8 +19,6 @@ builds:
     ldflags:
       - -s -w
       - -X github.com/mukkss/CodeGraph_CLI/codegraph/cmd.Version={{.Version}}
-      - -X github.com/mukkss/CodeGraph_CLI/codegraph/cmd.Commit={{.Commit}}
-      - -X github.com/mukkss/CodeGraph_CLI/codegraph/cmd.Date={{.Date}}
 
 archives:
   - id: default
