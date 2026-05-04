@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/adapters"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/config"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/embeddings"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/logger"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/models"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/parser"
@@ -80,10 +82,7 @@ func runBuildEngine(ctx context.Context, forceAll bool) error {
 
 	// Start workers
 	engine := parser.NewEngine()
-	engine.RegisterAdapter("go", &adapters.GoAdapter{})
-	engine.RegisterAdapter("python", &adapters.PythonAdapter{})
-	engine.RegisterAdapter("typescript", &adapters.TypeScriptAdapter{})
-	engine.RegisterAdapter("javascript", &adapters.TypeScriptAdapter{})
+	adapters.RegisterAll(engine)
 
 	for w := 0; w < numWorkers; w++ {
 		go func() {
@@ -137,23 +136,40 @@ func printSummary(total, updated, skipped, deleted, symbols int, elapsed time.Du
 }
 
 
-// build — full rebuild (forces all files regardless of hash)
+// build — unified indexing command (handles incremental, full, and embeddings)
 var buildCmd = &cobra.Command{
 	Use:   "build",
-	Short: "Full rebuild of the repository graph",
-	Long: `Parses all source files and rebuilds the complete code graph from scratch.
-Use 'update' for faster incremental refreshes after small changes.
+	Short: "Index the repository and build the code graph",
+	Long: `Parses source files and builds the repository graph.
+By default, it performs an incremental update (only re-parsing changed files).
 
-Add --with-embeddings to also generate semantic vectors in one step:
-  codegraph build --with-embeddings`,
+Flags:
+  --force    Force a full rebuild of the entire graph.
+  --embed    Generate semantic embeddings after indexing.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		logger.Log.Info().Msg("starting full build")
-		if err := runBuildEngine(cmd.Context(), true); err != nil {
+		force, _ := cmd.Flags().GetBool("force")
+		embed, _ := cmd.Flags().GetBool("embed")
+
+		// Fallback: if DB is empty, always run full build
+		if !force {
+			paths, err := store.GetIndexedPaths()
+			if err != nil || len(paths) == 0 {
+				fmt.Println("No existing graph found. Running full build...")
+				force = true
+			}
+		}
+
+		if force {
+			logger.Log.Info().Msg("starting full build")
+		} else {
+			logger.Log.Info().Msg("starting incremental update")
+		}
+
+		if err := runBuildEngine(cmd.Context(), force); err != nil {
 			return err
 		}
 
-		withEmbeddings, _ := cmd.Flags().GetBool("with-embeddings")
-		if withEmbeddings {
+		if embed {
 			fmt.Println()
 			return runEmbedPipeline(cmd.Context())
 		}
@@ -161,29 +177,133 @@ Add --with-embeddings to also generate semantic vectors in one step:
 	},
 }
 
-// update — incremental refresh (only changed files)
-var updateCmd = &cobra.Command{
-	Use:   "update",
-	Short: "Incrementally refresh the graph for changed files only",
-	Long: `Detects files changed since the last build (by hash) and re-parses only
-those files. Significantly faster than a full build for small changesets.
+// runEmbedPipeline is the shared logic for generating vector embeddings.
+func runEmbedPipeline(ctx context.Context) error {
+	start := time.Now()
 
-Falls back to a full build if no graph exists yet.`,
-	RunE: func(cmd *cobra.Command, args []string) error {
-		// Fallback: if DB is empty, run full build
-		paths, err := store.GetIndexedPaths()
-		if err != nil || len(paths) == 0 {
-			fmt.Println("No existing graph found. Running full build...")
-			return runBuildEngine(cmd.Context(), true)
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+
+	// Apply config defaults for embeddings
+	ecfg := cfg.Embeddings
+	if ecfg.Provider == "" {
+		ecfg.Provider = "ollama"
+	}
+	if ecfg.Model == "" {
+		ecfg.Model = "nomic-embed-text"
+	}
+	if ecfg.BaseURL == "" {
+		ecfg.BaseURL = "http://localhost:11434"
+	}
+	if ecfg.BatchSize <= 0 {
+		ecfg.BatchSize = 20
+	}
+
+	// Build provider
+	var provider embeddings.Embedder
+	switch ecfg.Provider {
+	case "ollama":
+		provider = embeddings.NewOllamaProvider(ecfg.BaseURL, ecfg.Model)
+	default:
+		return fmt.Errorf("unknown embedding provider %q — only 'ollama' is supported currently", ecfg.Provider)
+	}
+
+	fmt.Printf("Embedding with %s...\n", provider.Name())
+
+	// Preflight: fail fast before touching any data
+	if err := provider.PreflightCheck(ctx); err != nil {
+		return err
+	}
+
+	// 1. Build text representations of all graph nodes
+	nodes, err := embeddings.BuildNodeTexts()
+	if err != nil {
+		return fmt.Errorf("failed to build node texts: %w", err)
+	}
+
+	fmt.Printf("Symbols  : %d total\n", len(nodes))
+
+	// 2. Separate into new/changed vs unchanged
+	var toEmbed []embeddings.NodeText
+	skipped := 0
+
+	currentNames := map[string]bool{}
+	for _, n := range nodes {
+		currentNames[n.QualifiedName] = true
+		existingHash, err := store.GetEmbeddingHash(n.QualifiedName)
+		if err != nil {
+			return err
+		}
+		if existingHash == n.ContentHash {
+			skipped++
+			continue
+		}
+		toEmbed = append(toEmbed, n)
+	}
+
+	// 3. Remove stale embeddings for deleted symbols
+	deleted, err := store.DeleteEmbeddingsNotIn(currentNames)
+	if err != nil {
+		return fmt.Errorf("failed to prune stale embeddings: %w", err)
+	}
+
+	fmt.Printf("Skipped  : %d unchanged\n", skipped)
+
+	if len(toEmbed) == 0 {
+		fmt.Printf("Embedded : 0 (nothing changed)\n")
+		if deleted > 0 {
+			fmt.Printf("Deleted  : %d stale\n", deleted)
+		}
+		fmt.Printf("Elapsed  : %s\n", time.Since(start).Round(time.Millisecond))
+		return nil
+	}
+
+	// 4. Embed in batches
+	embedded := 0
+	batchSize := ecfg.BatchSize
+
+	for i := 0; i < len(toEmbed); i += batchSize {
+		end := i + batchSize
+		if end > len(toEmbed) {
+			end = len(toEmbed)
+		}
+		batch := toEmbed[i:end]
+
+		texts := make([]string, len(batch))
+		for j, n := range batch {
+			texts[j] = n.Text
 		}
 
-		logger.Log.Info().Msg("starting incremental update")
-		return runBuildEngine(cmd.Context(), false)
-	},
+		vecs, err := provider.Embed(ctx, texts)
+		if err != nil {
+			return fmt.Errorf("embedding failed at batch %d: %w", i/batchSize+1, err)
+		}
+
+		for j, n := range batch {
+			if err := store.SaveEmbedding(
+				n.QualifiedName, n.Kind, n.FilePath,
+				n.ContentHash, provider.Name(), vecs[j],
+			); err != nil {
+				return fmt.Errorf("failed to save embedding for %s: %w", n.QualifiedName, err)
+			}
+			embedded++
+		}
+
+		fmt.Printf("\r  Progress: %d / %d", embedded, len(toEmbed))
+	}
+
+	fmt.Printf("\rEmbedded : %d updated                     \n", embedded)
+	if deleted > 0 {
+		fmt.Printf("Deleted  : %d stale\n", deleted)
+	}
+	fmt.Printf("Elapsed  : %s\n", time.Since(start).Round(time.Millisecond))
+	return nil
 }
 
 func init() {
-	buildCmd.Flags().Bool("with-embeddings", false, "Also generate semantic embeddings after building the graph (requires Ollama)")
+	buildCmd.Flags().Bool("force", false, "Force a full rebuild of the entire graph")
+	buildCmd.Flags().Bool("embed", false, "Generate semantic embeddings after indexing (requires Ollama)")
 	rootCmd.AddCommand(buildCmd)
-	rootCmd.AddCommand(updateCmd)
 }

@@ -6,7 +6,38 @@ import (
 	"github.com/smacker/go-tree-sitter/typescript/typescript"
 )
 
-type TypeScriptAdapter struct{}
+// TypeScriptAdapter handles TypeScript and JavaScript source files.
+type TypeScriptAdapter struct {
+	BaseAdapter
+}
+
+// NewTypeScriptAdapter creates a TypeScript adapter with table-driven config.
+func NewTypeScriptAdapter() *TypeScriptAdapter {
+	return &TypeScriptAdapter{
+		BaseAdapter: BaseAdapter{
+			Opts: DefaultParseOptions(),
+			Config: LangConfig{
+				SupportsImports: true,
+				SymbolRules: []SymbolRule{
+					{NodeType: "function_declaration", Kind: parser.KindFunction},
+					{NodeType: "method_definition", Kind: parser.KindMethod},
+					{NodeType: "class_declaration", Kind: parser.KindClass},
+					{NodeType: "interface_declaration", Kind: parser.KindInterface},
+				},
+				CallRules: []CallRule{
+					{NodeType: "call_expression", FuncField: "function"},
+				},
+				FuncScopes: []FuncScope{
+					{NodeType: "function_declaration"},
+					{NodeType: "method_definition"},
+				},
+				ImportRules: []ImportRule{
+					{NodeType: "import_statement"},
+				},
+			},
+		},
+	}
+}
 
 func (a *TypeScriptAdapter) Language() *sitter.Language {
 	return typescript.GetLanguage()

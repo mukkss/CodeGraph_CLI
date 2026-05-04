@@ -11,7 +11,16 @@ import (
 var rootCmd = &cobra.Command{
 	Use:   "codegraph",
 	Short: "AI-native code intelligence CLI",
-	Long:  "CodeGraph_CLI indexes repositories and provides minimal high-signal context for AI tools.",
+	Long: `CodeGraph CLI is an AI-native code intelligence tool that indexes your repository
+to provide minimal, high-signal context for AI assistants.
+
+Core Workflow:
+  1. init   - Initialize the project
+  2. build  - Index files and build the graph
+  3. search - Find code via semantic/keyword search
+  4. trace  - Analyze symbol dependencies and impact
+  5. audit  - Run structural health and security scans
+  6. serve  - Start the MCP server for AI IDEs`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		logLevel, _ := cmd.Flags().GetString("log-level")
 		logJSON, _ := cmd.Flags().GetBool("log-json")
@@ -36,4 +45,7 @@ func Execute() {
 		fmt.Println(err)
 		os.Exit(1)
 	}
+}
+func GetRootCmd() *cobra.Command {
+	return rootCmd
 }

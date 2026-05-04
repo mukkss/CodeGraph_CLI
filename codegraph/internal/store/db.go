@@ -13,6 +13,16 @@ var (
 	once sync.Once
 )
 
+// Reset closes the current database connection and resets the singleton.
+// Primarily used for testing.
+func Reset() {
+	if db != nil {
+		db.Close()
+		db = nil
+	}
+	once = sync.Once{}
+}
+
 func DB() (*sql.DB, error) {
 	var err error
 

@@ -138,3 +138,34 @@ func GetTransitiveCallers(name string) ([]string, error) {
 
 	return result, nil
 }
+
+// GetAllEdges returns all CALLS edges as [from_symbol, to_symbol] string pairs.
+// Used by the community detection module to build the undirected graph.
+func GetAllEdges() ([][2]string, error) {
+	db, err := DB()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := db.Query(`
+	SELECT a.name, b.name
+	FROM edges e
+	JOIN symbols a ON a.id = e.from_symbol
+	JOIN symbols b ON b.id = e.to_symbol
+	WHERE e.type = 'CALLS'
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var edges [][2]string
+	for rows.Next() {
+		var a, b string
+		if err := rows.Scan(&a, &b); err != nil {
+			return nil, err
+		}
+		edges = append(edges, [2]string{a, b})
+	}
+	return edges, nil
+}

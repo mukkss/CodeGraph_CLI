@@ -65,24 +65,32 @@ func Scan(root string) ([]models.FileRecord, error) {
 	return files, err
 }
 
-func detectLanguage(path string) string {
-	ext := strings.ToLower(filepath.Ext(path))
-
-	switch ext {
-	case ".go":
-		return "go"
-	case ".py":
-		return "python"
-	case ".js":
-		return "javascript"
-	case ".ts":
-		return "typescript"
-	case ".java":
-		return "java"
-	default:
-		return ""
-	}
+// extToLang maps file extensions to language identifiers.
+var extToLang = map[string]string{
+	".go":   "go",
+	".py":   "python",
+	".js":   "javascript",
+	".jsx":  "javascript",
+	".mjs":  "javascript",
+	".ts":   "typescript",
+	".tsx":  "typescript",
+	".java": "java",
+	".rs":   "rust",
+	".c":    "c",
+	".h":    "c",
+	".cpp":  "cpp",
+	".cc":   "cpp",
+	".cxx":  "cpp",
+	".hpp":  "cpp",
+	".cs":   "csharp",
+	".rb":   "ruby",
+	".kt":   "kotlin",
 }
+
+func detectLanguage(path string) string {
+	return extToLang[strings.ToLower(filepath.Ext(path))]
+}
+
 
 func fileHash(path string) (string, error) {
 	f, err := os.Open(path)

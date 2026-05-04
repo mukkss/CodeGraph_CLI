@@ -68,7 +68,16 @@ func (e *Engine) RegisterAdapter(lang string, adapter LanguageAdapter) {
 	e.adapters[lang] = adapter
 }
 
-func (e *Engine) Parse(ctx context.Context, lang, path string, content []byte) ([]Symbol, []Call, error) {
+func (e *Engine) Parse(ctx context.Context, lang, path string, content []byte) (symbols []Symbol, calls []Call, err error) {
+	// Graceful fallback: recover from panics in tree-sitter grammars
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("parser panic for %s (%s): %v", path, lang, r)
+			symbols = nil
+			calls = nil
+		}
+	}()
+
 	adapter, ok := e.adapters[lang]
 	if !ok {
 		return nil, nil, fmt.Errorf("unsupported language: %s", lang)
@@ -77,15 +86,16 @@ func (e *Engine) Parse(ctx context.Context, lang, path string, content []byte) (
 	parser := sitter.NewParser()
 	parser.SetLanguage(adapter.Language())
 
-	tree, err := parser.ParseCtx(ctx, nil, content)
-	if err != nil {
-		return nil, nil, fmt.Errorf("failed to parse %s: %w", path, err)
+	tree, parseErr := parser.ParseCtx(ctx, nil, content)
+	if parseErr != nil {
+		return nil, nil, fmt.Errorf("failed to parse %s: %w", path, parseErr)
 	}
 
 	root := tree.RootNode()
 
-	symbols := adapter.ExtractSymbols(root, content)
-	calls := adapter.ExtractCalls(root, content)
+	symbols = adapter.ExtractSymbols(root, content)
+	calls = adapter.ExtractCalls(root, content)
 
 	return symbols, calls, nil
 }
+

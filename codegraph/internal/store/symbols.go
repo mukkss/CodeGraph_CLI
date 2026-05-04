@@ -32,7 +32,8 @@ func InsertSymbol(path, name, kind string, line int, startLine, startCol, endLin
 	return err
 }
 
-func ListSymbols() ([]struct {
+// Symbol represents a code symbol stored in the graph database.
+type Symbol struct {
 	Kind      string
 	Name      string
 	Path      string
@@ -41,7 +42,9 @@ func ListSymbols() ([]struct {
 	StartCol  int
 	EndLine   int
 	EndCol    int
-}, error) {
+}
+
+func ListSymbols() ([]Symbol, error) {
 	db, err := DB()
 	if err != nil {
 		return nil, err
@@ -58,33 +61,12 @@ func ListSymbols() ([]struct {
 	}
 	defer rows.Close()
 
-	var out []struct {
-		Kind      string
-		Name      string
-		Path      string
-		Line      int
-		StartLine int
-		StartCol  int
-		EndLine   int
-		EndCol    int
-	}
-
+	var out []Symbol
 	for rows.Next() {
-		var x struct {
-			Kind      string
-			Name      string
-			Path      string
-			Line      int
-			StartLine int
-			StartCol  int
-			EndLine   int
-			EndCol    int
-		}
-
+		var x Symbol
 		rows.Scan(&x.Kind, &x.Name, &x.Path, &x.Line, &x.StartLine, &x.StartCol, &x.EndLine, &x.EndCol)
 		out = append(out, x)
 	}
-
 	return out, nil
 }
 
@@ -115,4 +97,42 @@ func GetFilesForSymbols(names []string) ([]string, error) {
 	}
 
 	return paths, nil
+}
+
+// SymbolExists returns true if the symbol name exists in the database.
+func SymbolExists(name string) (bool, error) {
+	db, err := DB()
+	if err != nil {
+		return false, err
+	}
+
+	var count int
+	err = db.QueryRow(`SELECT COUNT(*) FROM symbols WHERE name = ?`, name).Scan(&count)
+	return count > 0, err
+}
+func SearchSymbols(query string, limit int) ([]Symbol, error) {
+	db, err := DB()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := db.Query(`
+	SELECT s.kind, s.name, f.path, s.line, s.start_line, s.start_col, s.end_line, s.end_col
+	FROM symbols s
+	JOIN files f ON f.id = s.file_id
+	WHERE s.name LIKE ? OR f.path LIKE ?
+	LIMIT ?
+	`, "%"+query+"%", "%"+query+"%", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []Symbol
+	for rows.Next() {
+		var x Symbol
+		rows.Scan(&x.Kind, &x.Name, &x.Path, &x.Line, &x.StartLine, &x.StartCol, &x.EndLine, &x.EndCol)
+		out = append(out, x)
+	}
+	return out, nil
 }
