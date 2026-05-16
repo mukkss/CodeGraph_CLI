@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"time"
 
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/adapters"
@@ -15,6 +16,10 @@ import (
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/scanner"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 	"github.com/spf13/cobra"
+)
+
+const (
+	largeFileSizeBytes = 2 * 1024 * 1024 // 2 MB
 )
 
 // runBuildEngine is the shared incremental parsing engine used by both
@@ -64,12 +69,19 @@ func runBuildEngine(ctx context.Context, forceAll bool) error {
 	}
 
 	if len(toProcess) == 0 {
-		printSummary(len(files), 0, skipped, deleted, 0, time.Since(start))
+		printSummary(len(files), 0, skipped, deleted, 0, 0, time.Since(start))
 		return nil
 	}
 
-	// 3. Set up parallel parsing
-	numWorkers := 4 // Hardcoded for now, could be runtime.NumCPU()
+	// 3. Set up parallel parsing pipeline
+	// Workers: NumCPU*2 for parsing only (CPU-bound).
+	// Results channel is bounded to 1000 to prevent memory explosion
+	// if parsing outpaces DB writes (backpressure).
+	numWorkers := runtime.NumCPU() * 2
+	if numWorkers < 2 {
+		numWorkers = 2
+	}
+
 	type result struct {
 		file    models.FileRecord
 		symbols []parser.Symbol
@@ -77,23 +89,45 @@ func runBuildEngine(ctx context.Context, forceAll bool) error {
 		err     error
 	}
 
-	jobs := make(chan models.FileRecord, len(toProcess))
-	results := make(chan result, len(toProcess))
+	jobs    := make(chan models.FileRecord, numWorkers*2)
+	results := make(chan result, 1000) // bounded — workers block when full
 
-	// Start workers
 	engine := parser.NewEngine()
 	adapters.RegisterAll(engine)
 
+	// Start workers — parse only, no DB access.
 	for w := 0; w < numWorkers; w++ {
 		go func() {
 			for f := range jobs {
-				content, err := os.ReadFile(f.Path)
-				if err != nil {
-					results <- result{file: f, err: err}
+				info, statErr := os.Stat(f.Path)
+				if statErr != nil {
+					results <- result{file: f, err: statErr}
 					continue
 				}
-				symbols, calls, err := engine.Parse(ctx, f.Language, f.Path, content)
-				results <- result{f, symbols, calls, err}
+
+				content, readErr := os.ReadFile(f.Path)
+				if readErr != nil {
+					results <- result{file: f, err: readErr}
+					continue
+				}
+
+				var parseCtx context.Context
+				var cancel context.CancelFunc
+				if info.Size() > largeFileSizeBytes {
+					// Large file: top-level-only parse with a short deadline.
+					logger.Log.Info().
+						Str("path", f.Path).
+						Int64("size_bytes", info.Size()).
+						Msg("large file — top-level parse only")
+					parseCtx, cancel = context.WithTimeout(ctx, 5*time.Second)
+				} else {
+					parseCtx, cancel = context.WithTimeout(ctx, 10*time.Second)
+				}
+
+				syms, calls, parseErr := engine.Parse(parseCtx, f.Language, f.Path, content)
+				cancel()
+
+				results <- result{f, syms, calls, parseErr}
 			}
 		}()
 	}
@@ -104,8 +138,8 @@ func runBuildEngine(ctx context.Context, forceAll bool) error {
 	}
 	close(jobs)
 
-	// 4. Collect and save results sequentially (SQLite safety)
-	updated := 0
+	// 4. Single DB writer — drains results channel sequentially (SQLite safety).
+	updated        := 0
 	symbolsUpdated := 0
 	for i := 0; i < len(toProcess); i++ {
 		res := <-results
@@ -114,8 +148,7 @@ func runBuildEngine(ctx context.Context, forceAll bool) error {
 			continue
 		}
 
-		err := store.SaveFileResults(res.file.Path, res.file.Language, res.file.Hash, res.symbols, res.calls)
-		if err != nil {
+		if err := store.SaveFileResults(res.file.Path, res.file.Language, res.file.Hash, res.symbols, res.calls); err != nil {
 			logger.Log.Error().Str("path", res.file.Path).Err(err).Msg("failed to save results")
 			continue
 		}
@@ -124,14 +157,29 @@ func runBuildEngine(ctx context.Context, forceAll bool) error {
 		symbolsUpdated += len(res.symbols)
 	}
 
-	printSummary(len(files), updated, skipped, deleted, symbolsUpdated, time.Since(start))
+	// 5. Post-build: resolve bare edges for cross-file graph correctness
+	resolved, resolveErr := store.ResolveBareEdges()
+	if resolveErr != nil {
+		logger.Log.Warn().Err(resolveErr).Msg("edge resolution encountered errors")
+	}
+	if resolved > 0 {
+		fmt.Printf("Resolved : %d cross-file edges\n", resolved)
+	}
+
+	elapsed := time.Since(start)
+	nodesPerSec := 0
+	if secs := elapsed.Seconds(); secs > 0 {
+		nodesPerSec = int(float64(symbolsUpdated) / secs)
+	}
+
+	printSummary(len(files), updated, skipped, deleted, symbolsUpdated, nodesPerSec, elapsed)
 	return nil
 }
 
-func printSummary(total, updated, skipped, deleted, symbols int, elapsed time.Duration) {
+func printSummary(total, updated, skipped, deleted, symbols, nodesPerSec int, elapsed time.Duration) {
 	fmt.Printf("Scanned  : %d files\n", total)
 	fmt.Printf("Updated  : %d  |  Skipped: %d  |  Deleted: %d\n", updated, skipped, deleted)
-	fmt.Printf("Symbols  : %d updated\n", symbols)
+	fmt.Printf("Symbols  : %d updated  (%d nodes/sec)\n", symbols, nodesPerSec)
 	fmt.Printf("Elapsed  : %s\n", elapsed.Round(time.Millisecond))
 }
 

@@ -54,6 +54,40 @@ func (a *GoAdapter) ExtractSymbols(node *sitter.Node, content []byte) []parser.S
 	return symbols
 }
 
+// extractReceiverType extracts the type name from a Go method receiver.
+// e.g. for `func (e *Engine) ServeHTTP(...)`, returns "Engine".
+func (a *GoAdapter) extractReceiverType(node *sitter.Node, content []byte) string {
+	recv := node.ChildByFieldName("receiver")
+	if recv == nil {
+		return ""
+	}
+	// parameter_list → parameter_declaration → type
+	for i := 0; i < int(recv.ChildCount()); i++ {
+		param := recv.Child(i)
+		if param.Type() != "parameter_declaration" {
+			continue
+		}
+		// The type may be *Type or Type — look for type_identifier
+		typeNode := param.ChildByFieldName("type")
+		if typeNode == nil {
+			continue
+		}
+		// Handle pointer receivers: *Engine
+		if typeNode.Type() == "pointer_type" {
+			for j := 0; j < int(typeNode.ChildCount()); j++ {
+				c := typeNode.Child(j)
+				if c.Type() == "type_identifier" {
+					return c.Content(content)
+				}
+			}
+		}
+		if typeNode.Type() == "type_identifier" {
+			return typeNode.Content(content)
+		}
+	}
+	return ""
+}
+
 func (a *GoAdapter) extractFromNode(node *sitter.Node, content []byte) []parser.Symbol {
 	var symbols []parser.Symbol
 
@@ -71,11 +105,13 @@ func (a *GoAdapter) extractFromNode(node *sitter.Node, content []byte) []parser.
 	case "method_declaration":
 		nameNode := node.ChildByFieldName("name")
 		if nameNode != nil {
+			parentType := a.extractReceiverType(node, content)
 			symbols = append(symbols, parser.Symbol{
-				Name:  nameNode.Content(content),
-				Kind:  parser.KindMethod,
-				Line:  int(node.StartPoint().Row) + 1,
-				Range: a.GetNodeRange(node),
+				Name:       nameNode.Content(content),
+				Kind:       parser.KindMethod,
+				Line:       int(node.StartPoint().Row) + 1,
+				Range:      a.GetNodeRange(node),
+				ParentName: parentType,
 			})
 		}
 	case "type_declaration":

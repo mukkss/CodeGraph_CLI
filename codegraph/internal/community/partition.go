@@ -1,20 +1,12 @@
 package community
 
 import (
+	"fmt"
 	"math/rand"
 )
 
-// partition runs Louvain modularity optimization on a connected graph.
+// partition runs multi-level modularity optimization (Louvain/Leiden core) on a connected graph.
 // Returns map[nodeID]communityID.
-//
-// This is the Go equivalent of the Python reference's _partition() —
-// it implements the networkx Louvain fallback algorithm from scratch
-// since no equivalent library exists in Go stdlib.
-//
-// Key properties:
-//   - Fixed seed (42) for determinism across runs
-//   - Hard cap of 100 iterations to avoid infinite loops
-//   - Operates only on connected nodes (isolates must be excluded upstream)
 func partition(g *Graph) map[string]int {
 	nodes := sortedNodes(g)
 	n := len(nodes)
@@ -22,19 +14,71 @@ func partition(g *Graph) map[string]int {
 		return nil
 	}
 
-	// Build index for O(1) name → index lookup
+	// Phase 1: Local Moving
+	part := localMoving(g)
+
+	// Phase 2: Aggregation (Multi-Level)
+	// If the number of communities is significantly smaller than nodes,
+	// we aggregate and recurse to find higher-level structures.
+	communities := make(map[int][]string)
+	for node, cid := range part {
+		communities[cid] = append(communities[cid], node)
+	}
+
+	if len(communities) == n || len(communities) <= 1 {
+		return part
+	}
+
+	// Build aggregate graph
+	aggNodes := make([]string, 0, len(communities))
+	cidToIdx := make(map[int]int)
+	for cid := range communities {
+		cidToIdx[cid] = len(aggNodes)
+		aggNodes = append(aggNodes, fmt.Sprintf("comm-%d", cid))
+	}
+
+	aggEdges := make([][2]string, 0)
+	for cid, members := range communities {
+		for _, node := range members {
+			for _, nb := range g.Edges[node] {
+				nbCid := part[nb]
+				if nbCid != cid {
+					aggEdges = append(aggEdges, [2]string{
+						aggNodes[cidToIdx[cid]],
+						aggNodes[cidToIdx[nbCid]],
+					})
+				}
+			}
+		}
+	}
+
+	aggGraph := BuildGraph(aggNodes, aggEdges)
+	aggPart := partition(aggGraph)
+
+	// Phase 3: Projection
+	finalPart := make(map[string]int)
+	for node, cid := range part {
+		finalPart[node] = aggPart[aggNodes[cidToIdx[cid]]]
+	}
+
+	return finalPart
+}
+
+// localMoving implements the first phase of Louvain: moving nodes to maximize modularity gain.
+func localMoving(g *Graph) map[string]int {
+	nodes := sortedNodes(g)
+	n := len(nodes)
+
 	idx := make(map[string]int, n)
 	for i, node := range nodes {
 		idx[node] = i
 	}
 
-	// Phase 0: each node starts in its own community
 	comm := make([]int, n)
 	for i := range comm {
 		comm[i] = i
 	}
 
-	// Degree of each node (edge count in undirected graph)
 	deg := make([]float64, n)
 	totalDeg := 0.0
 	for i, node := range nodes {
@@ -42,9 +86,8 @@ func partition(g *Graph) map[string]int {
 		deg[i] = d
 		totalDeg += d
 	}
-	m := totalDeg / 2.0 // number of distinct edges
+	m := totalDeg / 2.0
 
-	// If no edges, return trivial partition
 	if m == 0 {
 		result := make(map[string]int, n)
 		for i, node := range nodes {
@@ -53,13 +96,11 @@ func partition(g *Graph) map[string]int {
 		return result
 	}
 
-	// sigTot[c] = sum of degrees of all nodes in community c
 	sigTot := make(map[int]float64, n)
 	for i := range nodes {
 		sigTot[i] = deg[i]
 	}
 
-	// Seeded shuffle for deterministic node processing order
 	r := rand.New(rand.NewSource(42))
 	order := make([]int, n)
 	for i := range order {
@@ -67,33 +108,22 @@ func partition(g *Graph) map[string]int {
 	}
 	r.Shuffle(n, func(i, j int) { order[i], order[j] = order[j], order[i] })
 
-	// Phase 1: local moving — move each node to the neighbor community
-	// that maximizes modularity gain. Repeat until no improvement.
-	//
-	// Modularity gain of placing node i (currently removed) into community c:
-	//   gain(c) = k_i,c / m  -  k_i * Σ_tot[c] / (2 * m²)
-	// where k_i,c = edges from i to community c.
 	for iter := 0; iter < 100; iter++ {
 		moved := false
-
 		for _, i := range order {
 			curComm := comm[i]
 			ki := deg[i]
 
-			// Count edges from node i to each community
 			kiByComm := make(map[int]float64)
 			for _, neighbor := range g.Edges[nodes[i]] {
 				kiByComm[comm[idx[neighbor]]]++
 			}
 
-			// Temporarily remove i from its community
 			sigTot[curComm] -= ki
 
-			// Baseline: gain of putting i back in its current community
 			bestComm := curComm
 			bestGain := kiByComm[curComm]/m - ki*sigTot[curComm]/(2*m*m)
 
-			// Evaluate each neighboring community
 			for c, kiIn := range kiByComm {
 				if c == curComm {
 					continue
@@ -105,7 +135,6 @@ func partition(g *Graph) map[string]int {
 				}
 			}
 
-			// Commit the move
 			comm[i] = bestComm
 			sigTot[bestComm] += ki
 
@@ -116,13 +145,11 @@ func partition(g *Graph) map[string]int {
 				}
 			}
 		}
-
 		if !moved {
 			break
 		}
 	}
 
-	// Build named result
 	result := make(map[string]int, n)
 	for i, node := range nodes {
 		result[node] = comm[i]

@@ -4,13 +4,16 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/community"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/drift"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/security"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 	"github.com/spf13/cobra"
 )
 
 var auditArchitecture bool
 var auditSecurity bool
+var auditModules bool
 
 var auditCmd = &cobra.Command{
 	Use:   "audit",
@@ -22,7 +25,7 @@ var auditCmd = &cobra.Command{
 By default, both checks are performed.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		// If neither flag is set, run both
-		runAll := !auditArchitecture && !auditSecurity
+		runAll := !auditArchitecture && !auditSecurity && !auditModules
 
 		if runAll || auditArchitecture {
 			fmt.Println("Running Architectural Audit...")
@@ -31,6 +34,24 @@ By default, both checks are performed.`,
 				return fmt.Errorf("architecture audit failed: %w", err)
 			}
 			fmt.Print(drift.RenderReport(report))
+			fmt.Println()
+		}
+
+		if runAll || auditModules {
+			fmt.Println("Analyzing Functional Modules...")
+			symbols, _ := store.ListSymbols()
+			edges, _ := store.GetAllEdges()
+			
+			var nodeNames []string
+			for _, s := range symbols {
+				nodeNames = append(nodeNames, s.QualifiedName)
+			}
+
+			g := community.BuildGraph(nodeNames, edges)
+			clusters := community.DetectCommunities(g)
+			scores := community.ScoreAll(g, clusters)
+			
+			fmt.Print(community.RenderReport(clusters, scores))
 			fmt.Println()
 		}
 
@@ -53,5 +74,6 @@ By default, both checks are performed.`,
 func init() {
 	auditCmd.Flags().BoolVar(&auditArchitecture, "arch", false, "Run only architectural drift analysis")
 	auditCmd.Flags().BoolVar(&auditSecurity, "security", false, "Run only structural security scan")
+	auditCmd.Flags().BoolVar(&auditModules, "modules", false, "Analyze functional modules (communities)")
 	rootCmd.AddCommand(auditCmd)
 }
