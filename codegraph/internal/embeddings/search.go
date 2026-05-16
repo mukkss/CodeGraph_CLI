@@ -18,9 +18,8 @@ type SearchResult struct {
 	FinalScore    float32
 }
 
-// Search performs a hybrid search combining semantic similarity and keyword matching.
-//
-// final_score = 0.6 * semantic_score + 0.4 * keyword_score
+// Search performs a hybrid search combining semantic similarity and keyword matching
+// using Reciprocal Rank Fusion (RRF).
 func Search(queryVec []float32, query string, topN int) ([]SearchResult, error) {
 	records, err := store.GetAllEmbeddings()
 	if err != nil {
@@ -31,29 +30,64 @@ func Search(queryVec []float32, query string, topN int) ([]SearchResult, error) 
 		return nil, nil
 	}
 
-	queryLower := strings.ToLower(query)
-	results := make([]SearchResult, 0, len(records))
+	// 1. Get Keyword Ranks
+	kwResults, err := store.SearchSymbols(query, topN*3)
+	if err != nil {
+		return nil, err
+	}
+	kwRanks := make(map[string]int)
+	for i, r := range kwResults {
+		kwRanks[r.QualifiedName] = i + 1
+	}
 
+	// 2. Get Semantic Ranks
+	type semResult struct {
+		r     store.EmbeddingRecord
+		score float32
+	}
+	var semResults []semResult
 	for _, r := range records {
-		if len(r.Vector) == 0 {
-			continue
+		if len(r.Vector) > 0 {
+			semResults = append(semResults, semResult{
+				r:     r,
+				score: cosine(queryVec, r.Vector),
+			})
+		}
+	}
+	sort.Slice(semResults, func(i, j int) bool {
+		return semResults[i].score > semResults[j].score
+	})
+
+	semRanks := make(map[string]int)
+	for i, sr := range semResults {
+		semRanks[sr.r.QualifiedName] = i + 1
+	}
+
+	// 3. Reciprocal Rank Fusion (RRF)
+	const rrfK = 60
+	results := make([]SearchResult, 0, len(semResults))
+	for _, sr := range semResults {
+		qn := sr.r.QualifiedName
+
+		semRank := semRanks[qn]
+		kwRank, ok := kwRanks[qn]
+		if !ok {
+			kwRank = 1000 // Penalty for not appearing in keyword search
 		}
 
-		sem := cosine(queryVec, r.Vector)
-		kw := keywordScore(r.QualifiedName, r.FilePath, queryLower)
-		final := 0.6*sem + 0.4*kw
+		rrfScore := (1.0 / float32(rrfK+semRank)) + (1.0 / float32(rrfK+kwRank))
 
 		results = append(results, SearchResult{
-			QualifiedName: r.QualifiedName,
-			FilePath:      r.FilePath,
-			Kind:          r.NodeKind,
-			SemanticScore: sem,
-			KeywordScore:  kw,
-			FinalScore:    final,
+			QualifiedName: qn,
+			FilePath:      sr.r.FilePath,
+			Kind:          sr.r.NodeKind,
+			SemanticScore: sr.score,
+			KeywordScore:  float32(kwRank), // store rank here for debugging
+			FinalScore:    rrfScore,
 		})
 	}
 
-	// Sort descending by final score
+	// Sort descending by RRF score
 	sort.Slice(results, func(i, j int) bool {
 		return results[i].FinalScore > results[j].FinalScore
 	})

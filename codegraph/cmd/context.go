@@ -19,7 +19,7 @@ Examples:
   codegraph context "add tests for auth"`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		result, err := ctx.Generate(args[0])
+		result, err := ctx.Generate(args[0], "auto")
 		if err != nil {
 			return err
 		}

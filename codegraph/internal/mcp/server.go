@@ -339,7 +339,7 @@ func toolListFiles() (string, error) {
 }
 
 func toolGetContext(task string) (string, error) {
-	result, err := ctxengine.Generate(task)
+	result, err := ctxengine.Generate(task, "auto")
 	if err != nil {
 		return "", err
 	}

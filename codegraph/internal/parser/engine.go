@@ -22,12 +22,13 @@ const (
 
 // Symbol represents an extracted code entity
 type Symbol struct {
-	Name     string
-	Kind     NodeKind
-	Line     int
-	Range    Range
-	File     string
-	Children []Symbol
+	Name       string
+	Kind       NodeKind
+	Line       int
+	Range      Range
+	File       string
+	ParentName string   // enclosing class/struct name, empty for top-level symbols
+	Children   []Symbol
 }
 
 // Range represents the location in the file
