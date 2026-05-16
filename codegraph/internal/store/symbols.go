@@ -16,32 +16,34 @@ func ClearSymbolsForFile(path string) error {
 	return err
 }
 
-func InsertSymbol(path, name, kind string, line int, startLine, startCol, endLine, endCol int) error {
+func InsertSymbol(path, name, kind string, line int, startLine, startCol, endLine, endCol int, qualifiedName, parentName string) error {
 	db, err := DB()
 	if err != nil {
 		return err
 	}
 
 	_, err = db.Exec(`
-	INSERT INTO symbols(file_id, name, kind, line, start_line, start_col, end_line, end_col)
-	SELECT id, ?, ?, ?, ?, ?, ?, ?
+	INSERT INTO symbols(file_id, name, kind, line, start_line, start_col, end_line, end_col, qualified_name, parent_name)
+	SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?
 	FROM files
 	WHERE path = ?
-	`, name, kind, line, startLine, startCol, endLine, endCol, path)
+	`, name, kind, line, startLine, startCol, endLine, endCol, qualifiedName, parentName, path)
 
 	return err
 }
 
 // Symbol represents a code symbol stored in the graph database.
 type Symbol struct {
-	Kind      string
-	Name      string
-	Path      string
-	Line      int
-	StartLine int
-	StartCol  int
-	EndLine   int
-	EndCol    int
+	Kind          string
+	Name          string
+	Path          string
+	Line          int
+	StartLine     int
+	StartCol      int
+	EndLine       int
+	EndCol        int
+	QualifiedName string
+	ParentName    string
 }
 
 func ListSymbols() ([]Symbol, error) {
@@ -51,7 +53,8 @@ func ListSymbols() ([]Symbol, error) {
 	}
 
 	rows, err := db.Query(`
-	SELECT s.kind, s.name, f.path, s.line, s.start_line, s.start_col, s.end_line, s.end_col
+	SELECT s.kind, s.name, f.path, s.line, s.start_line, s.start_col, s.end_line, s.end_col,
+	       COALESCE(s.qualified_name, ''), COALESCE(s.parent_name, '')
 	FROM symbols s
 	JOIN files f ON f.id = s.file_id
 	ORDER BY f.path, s.line
@@ -64,7 +67,8 @@ func ListSymbols() ([]Symbol, error) {
 	var out []Symbol
 	for rows.Next() {
 		var x Symbol
-		rows.Scan(&x.Kind, &x.Name, &x.Path, &x.Line, &x.StartLine, &x.StartCol, &x.EndLine, &x.EndCol)
+		rows.Scan(&x.Kind, &x.Name, &x.Path, &x.Line, &x.StartLine, &x.StartCol, &x.EndLine, &x.EndCol,
+			&x.QualifiedName, &x.ParentName)
 		out = append(out, x)
 	}
 	return out, nil
@@ -110,29 +114,13 @@ func SymbolExists(name string) (bool, error) {
 	err = db.QueryRow(`SELECT COUNT(*) FROM symbols WHERE name = ?`, name).Scan(&count)
 	return count > 0, err
 }
-func SearchSymbols(query string, limit int) ([]Symbol, error) {
-	db, err := DB()
-	if err != nil {
-		return nil, err
-	}
 
-	rows, err := db.Query(`
-	SELECT s.kind, s.name, f.path, s.line, s.start_line, s.start_col, s.end_line, s.end_col
-	FROM symbols s
-	JOIN files f ON f.id = s.file_id
-	WHERE s.name LIKE ? OR f.path LIKE ?
-	LIMIT ?
-	`, "%"+query+"%", "%"+query+"%", limit)
-	if err != nil {
-		return nil, err
+// BuildQualifiedName constructs a qualified name from file path, parent, and symbol name.
+// Format: "path::Parent.Name" for methods, "path::Name" for top-level symbols.
+func BuildQualifiedName(filePath, parentName, symbolName string) string {
+	if parentName != "" {
+		return filePath + "::" + parentName + "." + symbolName
 	}
-	defer rows.Close()
-
-	var out []Symbol
-	for rows.Next() {
-		var x Symbol
-		rows.Scan(&x.Kind, &x.Name, &x.Path, &x.Line, &x.StartLine, &x.StartCol, &x.EndLine, &x.EndCol)
-		out = append(out, x)
-	}
-	return out, nil
+	return filePath + "::" + symbolName
 }
+

@@ -1,5 +1,7 @@
 package store
 
+import "strings"
+
 func ClearEdges() error {
 	db, err := DB()
 	if err != nil {
@@ -17,12 +19,12 @@ func InsertCallEdge(caller, callee string) error {
 	}
 
 	_, err = db.Exec(`
-	INSERT INTO edges(from_symbol, to_symbol, type)
-	SELECT a.id, b.id, 'CALLS'
+	INSERT INTO edges(from_symbol, to_symbol, type, source_qualified, target_qualified, kind)
+	SELECT a.id, b.id, 'CALLS', ?, ?, 'CALLS'
 	FROM symbols a, symbols b
 	WHERE a.name = ? AND b.name = ?
 	LIMIT 1
-	`, caller, callee)
+	`, caller, callee, caller, callee)
 
 	return err
 }
@@ -81,7 +83,72 @@ func GetCallees(name string) ([]string, error) {
 	return out, nil
 }
 
+// GetTransitiveCallers performs transitive caller analysis.
+// It first tries the new recursive CTE using qualified names (if edges have them),
+// then falls back to the legacy BFS approach using bare names.
 func GetTransitiveCallers(name string) ([]string, error) {
+	// Try qualified-name CTE first: find a qualified name for this symbol
+	db, err := DB()
+	if err != nil {
+		return nil, err
+	}
+
+	var qn string
+	if strings.Contains(name, "::") {
+		// Input is already a qualified name
+		qn = name
+	} else {
+		err = db.QueryRow(`
+			SELECT qualified_name FROM symbols
+			WHERE name = ? AND qualified_name != ''
+			LIMIT 1
+		`, name).Scan(&qn)
+	}
+
+	if qn != "" {
+		// Use the recursive CTE with qualified names
+		results, cteErr := GetTransitiveCallersQN(qn, 2)
+		if cteErr == nil && len(results) > 0 {
+			// Extract bare names from qualified names for backward compatibility
+			var names []string
+			for _, r := range results {
+				parts := extractNameFromQN(r)
+				if parts != "" {
+					names = append(names, parts)
+				}
+			}
+			return names, nil
+		}
+	}
+
+	// Fallback: legacy BFS using bare names
+	return getTransitiveCallersLegacy(name)
+}
+
+// extractNameFromQN extracts the bare symbol name from a qualified name.
+// "path/to/file.go::Struct.Method" → "Method"
+// "path/to/file.go::Function" → "Function"
+func extractNameFromQN(qn string) string {
+	idx := lastIndexAny(qn, ".:")
+	if idx >= 0 && idx < len(qn)-1 {
+		return qn[idx+1:]
+	}
+	return qn
+}
+
+func lastIndexAny(s string, chars string) int {
+	for i := len(s) - 1; i >= 0; i-- {
+		for _, c := range chars {
+			if rune(s[i]) == c {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// getTransitiveCallersLegacy is the original BFS implementation for backward compatibility.
+func getTransitiveCallersLegacy(name string) ([]string, error) {
 	db, err := DB()
 	if err != nil {
 		return nil, err
@@ -167,5 +234,35 @@ func GetAllEdges() ([][2]string, error) {
 		}
 		edges = append(edges, [2]string{a, b})
 	}
+
 	return edges, nil
+}
+
+// GetFileDependencies returns the distinct qualified names of symbols called/used by any symbol inside the given file.
+// This is used for Import-Aware Connectivity context generation.
+func GetFileDependencies(filePath string) ([]string, error) {
+	db, err := DB()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := db.Query(`
+		SELECT DISTINCT target_qualified
+		FROM edges
+		WHERE source_qualified LIKE ?
+		AND target_qualified != ''
+	`, filePath+"::%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var deps []string
+	for rows.Next() {
+		var dep string
+		if err := rows.Scan(&dep); err == nil {
+			deps = append(deps, dep)
+		}
+	}
+	return deps, nil
 }
