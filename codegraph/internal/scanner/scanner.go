@@ -98,6 +98,7 @@ var extToLang = map[string]string{
 	".cs":   "csharp",
 	".rb":   "ruby",
 	".kt":   "kotlin",
+	".php":  "php",
 }
 
 // Extensions returns a copy of the extension -> language map that decides

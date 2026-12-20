@@ -85,6 +85,7 @@ func TestScanner_LanguageByExtension(t *testing.T) {
 		"Service.cs": "csharp",
 		"tool.rb":    "ruby",
 		"App.kt":     "kotlin",
+		"index.php":  "php",
 		"UPPER.GO":   "go", // extension match is case-insensitive
 		"Mixed.Py":   "python",
 	}

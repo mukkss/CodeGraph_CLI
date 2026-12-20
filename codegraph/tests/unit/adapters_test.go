@@ -11,7 +11,7 @@ import (
 )
 
 var registeredLanguages = []string{
-	"c", "cpp", "csharp", "go", "java", "javascript", "kotlin", "python", "ruby", "rust", "typescript",
+	"c", "cpp", "csharp", "go", "java", "javascript", "kotlin", "php", "python", "ruby", "rust", "typescript",
 }
 
 func TestAdapterRegistry_Languages(t *testing.T) {

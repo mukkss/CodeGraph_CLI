@@ -9,10 +9,10 @@ query the graph directly.
 
 ## Features
 
-- **Indexing with tree-sitter** for 11 languages: Go, Python, JavaScript, TypeScript, Java,
-  Rust, C, C++, C#, Ruby and Kotlin. `build` re-parses only files whose SHA-256 hash changed.
-  The default `config.yaml` written by `init` leaves `languages` empty, so all supported
-  languages are indexed. Set a list to restrict indexing to those languages.
+- **Indexing with tree-sitter** for 12 languages: Go, Python, JavaScript, TypeScript, Java,
+  Rust, C, C++, C#, Ruby, Kotlin and PHP. `build` re-parses only files whose SHA-256 hash changed.
+  The default `config.yaml` leaves `languages` empty, so all supported languages are indexed.
+  Set a list to restrict indexing to those languages.
 - **Semantic search** over symbol embeddings with `search`. It needs Ollama; see
   [Semantic search](#semantic-search).
 - **Callers and callees** with `trace`, including transitive blast radius with `--full`.
@@ -490,8 +490,13 @@ to languages. Files with other extensions are not indexed.
 | C# | `.cs` | `csharp_adapter.go` |
 | Ruby | `.rb` | `ruby_adapter.go` |
 | Kotlin | `.kt` | `kotlin_adapter.go` |
+| PHP | `.php` | `php_adapter.go` |
 
-PHP is not supported: it has no extension mapping and no adapter.
+PHP extracts functions, classes, interfaces, traits and enums (reported as classes), and methods
+with their enclosing class, trait or enum as `ParentName`. Qualified calls (`\App\helper()`,
+`Foo\bar()`) are recorded under their final name, `helper` and `bar`. Calls are recorded for plain function calls,
+`$obj->method()`, `$obj?->method()` and `Class::method()`. Dynamic calls (`$fn()`,
+`call_user_func`, `$obj->$name()`) are not followed. `use` imports are not indexed.
 
 ## Output formats
 
@@ -621,8 +626,6 @@ go vet ./...
 
 - **`search` and `build --embed` require Ollama.** `ollama` is the only embedding
   provider.
-- **PHP is not parsed.** It has no extension mapping and no adapter, so PHP files are not
-  indexed.
 - **Release binaries are Linux amd64 only.** Other platforms need a source build.
 - **Call resolution is static.** Dynamic dispatch, reflection and string-based lookup
   are not followed, which affects `trace`, `path`, `deadcode` and impact results.
