@@ -145,10 +145,9 @@ func TestAdapterBaseWalk_MaxDepthLimitsSymbols(t *testing.T) {
 // BUG: GoAdapter overrides ExtractSymbols with its own recursive walker that
 // never checks ParseOptions.MaxDepth, so the depth safeguard does not apply.
 func TestAdapterGo_BUG_MaxDepthIgnored(t *testing.T) {
-	t.Skip("BUG: GoAdapter.extractFromNode ignores ParseOptions.MaxDepth")
 
 	a := adapters.NewGoAdapter()
-	a.Opts.MaxDepth = 1
+	a.Opts.MaxDepth = 0
 	e := parser.NewEngine()
 	e.RegisterAdapter("go", a)
 
@@ -158,7 +157,7 @@ func TestAdapterGo_BUG_MaxDepthIgnored(t *testing.T) {
 		t.Fatalf("parse: %v", err)
 	}
 	if len(symbols) != 0 {
-		t.Errorf("expected MaxDepth=1 to cut off all symbols, got %v", symbolSet(symbols))
+		t.Errorf("expected MaxDepth=0 to cut off all symbols, got %v", symbolSet(symbols))
 	}
 }
 

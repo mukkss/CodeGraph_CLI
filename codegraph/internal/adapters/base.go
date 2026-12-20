@@ -1,6 +1,8 @@
 package adapters
 
 import (
+	"strings"
+
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/parser"
 	sitter "github.com/smacker/go-tree-sitter"
 )
@@ -10,6 +12,9 @@ type SymbolRule struct {
 	NodeType  string          // tree-sitter AST node type (e.g. "class_declaration")
 	Kind      parser.NodeKind // semantic kind (e.g. parser.KindClass)
 	NameField string          // field name to extract the symbol name (default: "name")
+	// RequireField, when set, means the node only counts as a symbol if it has
+	// this field (e.g. "body" so C `struct User u;` references are skipped).
+	RequireField string
 }
 
 // CallRule maps a tree-sitter call node type to callee extraction.
@@ -75,11 +80,15 @@ func (b *BaseAdapter) GetNodeRange(node *sitter.Node) parser.Range {
 // ExtractSymbols walks the AST and extracts symbols based on SymbolRules.
 func (b *BaseAdapter) ExtractSymbols(node *sitter.Node, content []byte) []parser.Symbol {
 	var symbols []parser.Symbol
-	b.walkSymbols(node, content, &symbols, 0)
+	b.walkSymbols(node, content, &symbols, 0, "")
 	return symbols
 }
 
 func (b *BaseAdapter) extractName(node *sitter.Node, field string, content []byte) string {
+	if field == "" {
+		// SymbolRule/FuncScope document "name" as the default field.
+		field = "name"
+	}
 	nameNode := node.ChildByFieldName(field)
 	if nameNode == nil {
 		if field == "" || field == "name" {
@@ -109,35 +118,67 @@ func (b *BaseAdapter) extractName(node *sitter.Node, field string, content []byt
 		}
 	}
 	if nameNode != nil {
-		return nameNode.Content(content)
+		return unwrapDeclarator(nameNode).Content(content)
 	}
 	return ""
 }
 
-func (b *BaseAdapter) walkSymbols(node *sitter.Node, content []byte, symbols *[]parser.Symbol, depth int) {
+// unwrapDeclarator descends through C/C++ declarator wrappers such as
+// function_declarator, pointer_declarator and parenthesized_declarator so that
+// "main()" or "*make_user(int)" yields the underlying identifier "main" / "make_user".
+func unwrapDeclarator(n *sitter.Node) *sitter.Node {
+	for n != nil && strings.HasSuffix(n.Type(), "declarator") {
+		inner := n.ChildByFieldName("declarator")
+		if inner == nil {
+			break
+		}
+		n = inner
+	}
+	return n
+}
+
+// isContainerKind reports whether symbols of this kind enclose members.
+func isContainerKind(k parser.NodeKind) bool {
+	switch k {
+	case parser.KindClass, parser.KindStruct, parser.KindInterface, parser.KindModule:
+		return true
+	}
+	return false
+}
+
+func (b *BaseAdapter) walkSymbols(node *sitter.Node, content []byte, symbols *[]parser.Symbol, depth int, parent string) {
 	if depth > b.Opts.MaxDepth {
 		return
 	}
 
+	childParent := parent
 	nodeType := node.Type()
 	for _, rule := range b.Config.SymbolRules {
-		if nodeType == rule.NodeType {
-			name := b.extractName(node, rule.NameField, content)
-			if name != "" {
-				*symbols = append(*symbols, parser.Symbol{
-					Name:  name,
-					Kind:  rule.Kind,
-					Line:  int(node.StartPoint().Row) + 1,
-					Range: b.GetNodeRange(node),
-				})
-			}
+		if nodeType != rule.NodeType {
+			continue
+		}
+		if rule.RequireField != "" && node.ChildByFieldName(rule.RequireField) == nil {
 			break
 		}
+		name := b.extractName(node, rule.NameField, content)
+		if name != "" {
+			*symbols = append(*symbols, parser.Symbol{
+				Name:       name,
+				Kind:       rule.Kind,
+				Line:       int(node.StartPoint().Row) + 1,
+				Range:      b.GetNodeRange(node),
+				ParentName: parent,
+			})
+			if isContainerKind(rule.Kind) {
+				childParent = name
+			}
+		}
+		break
 	}
 
 	for i := 0; i < int(node.ChildCount()); i++ {
 		child := node.Child(i)
-		b.walkSymbols(child, content, symbols, depth+1)
+		b.walkSymbols(child, content, symbols, depth+1, childParent)
 	}
 }
 
@@ -166,7 +207,6 @@ func (b *BaseAdapter) walkCalls(node *sitter.Node, content []byte, currentFunc s
 			break
 		}
 	}
-
 
 	// Check if this node is a call
 	for _, rule := range b.Config.CallRules {
@@ -249,6 +289,13 @@ func (b *BaseAdapter) resolveCallee(funcNode *sitter.Node, content []byte) strin
 			return fieldNode.Content(content)
 		}
 
+	// Rust: self.helper() / p.distance() — callee is the field, not the receiver
+	case "field_expression":
+		fieldNode := funcNode.ChildByFieldName("field")
+		if fieldNode != nil {
+			return fieldNode.Content(content)
+		}
+
 	// Rust: path::to::func()
 	case "scoped_identifier":
 		nameNode := funcNode.ChildByFieldName("name")
@@ -275,7 +322,6 @@ func (b *BaseAdapter) findLastIdentifier(node *sitter.Node, content []byte) stri
 		if name := b.findLastIdentifier(child, content); name != "" {
 			return name
 		}
-		
 	}
 	return ""
 }

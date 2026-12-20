@@ -20,7 +20,8 @@ func NewCAdapter() *CAdapter {
 				SupportsImports: true,
 				SupportsMacros:  true,
 				SymbolRules: []SymbolRule{
-					{NodeType: "struct_specifier", Kind: parser.KindStruct},
+					// Only definitions carry a body; `struct User u;` is a reference.
+					{NodeType: "struct_specifier", Kind: parser.KindStruct, RequireField: "body"},
 					{NodeType: "type_definition", Kind: parser.KindStruct},
 					{NodeType: "function_definition", Kind: parser.KindFunction},
 				},
