@@ -3,12 +3,15 @@ package scanner
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/config"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/logger"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/models"
 )
 
@@ -28,12 +31,9 @@ func Scan(root string) ([]models.FileRecord, error) {
 	}
 
 	// Restrict to configured languages when the list is set
-	var allowedLangs map[string]bool
-	if len(cfg.Languages) > 0 {
-		allowedLangs = map[string]bool{}
-		for _, lang := range cfg.Languages {
-			allowedLangs[lang] = true
-		}
+	allowedLangs, warnings := ResolveLanguages(cfg.Languages)
+	for _, w := range warnings {
+		logger.Log.Warn().Msg(w)
 	}
 
 	err = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
@@ -99,6 +99,65 @@ var extToLang = map[string]string{
 	".rb":   "ruby",
 	".kt":   "kotlin",
 	".php":  "php",
+}
+
+// languageAliases maps common alternative names to canonical language names.
+var languageAliases = map[string]string{
+	"js":     "javascript",
+	"ts":     "typescript",
+	"py":     "python",
+	"rb":     "ruby",
+	"cs":     "csharp",
+	"c++":    "cpp",
+	"cc":     "cpp",
+	"kt":     "kotlin",
+	"rs":     "rust",
+	"golang": "go",
+}
+
+// ValidLanguages returns the sorted canonical language names the scanner knows.
+func ValidLanguages() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, lang := range extToLang {
+		if !seen[lang] {
+			seen[lang] = true
+			out = append(out, lang)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ResolveLanguages turns the configured languages list into the set of
+// canonical language names to index. Entries are trimmed, compared
+// case-insensitively and expanded through languageAliases. Unknown entries are
+// skipped and described in warnings. An empty list returns a nil set, which
+// means every language.
+func ResolveLanguages(entries []string) (map[string]bool, []string) {
+	if len(entries) == 0 {
+		return nil, nil
+	}
+	valid := ValidLanguages()
+	known := map[string]bool{}
+	for _, lang := range valid {
+		known[lang] = true
+	}
+	allowed := map[string]bool{}
+	var warnings []string
+	for _, entry := range entries {
+		name := strings.ToLower(strings.TrimSpace(entry))
+		if alias, ok := languageAliases[name]; ok {
+			name = alias
+		}
+		if !known[name] {
+			warnings = append(warnings, fmt.Sprintf("unknown language %q in config languages; it matches nothing. valid names: %s",
+				entry, strings.Join(valid, ", ")))
+			continue
+		}
+		allowed[name] = true
+	}
+	return allowed, warnings
 }
 
 // Extensions returns a copy of the extension -> language map that decides
