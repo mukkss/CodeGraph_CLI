@@ -1,0 +1,51 @@
+package testutil
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+)
+
+// TempDB creates a temporary directory and returns a path for a test SQLite database.
+// It uses t.Cleanup to automatically remove the directory after the test.
+func TempDB(t *testing.T) string {
+	t.Helper()
+	tmpDir, err := os.MkdirTemp("", "codegraph-test-*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+
+	t.Cleanup(func() {
+		os.RemoveAll(tmpDir)
+	})
+
+	return filepath.Join(tmpDir, "test.db")
+}
+
+// GetFixturePath returns the absolute path to a file in the tests/testdata directory.
+func GetFixturePath(t *testing.T, filename string) string {
+	t.Helper()
+
+	// Get the directory of this source file (helpers.go)
+	_, callerFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("failed to get caller info")
+	}
+
+	// helpers.go is in codegraph/tests/testutil/
+	// fixtures is in codegraph/tests/testdata/
+	baseDir := filepath.Dir(callerFile)
+	path := filepath.Join(baseDir, "..", "testdata", filename)
+
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		t.Fatalf("failed to get absolute path for fixture %s: %v", filename, err)
+	}
+
+	if _, err := os.Stat(abs); os.IsNotExist(err) {
+		t.Fatalf("fixture not found: %s", abs)
+	}
+
+	return abs
+}
