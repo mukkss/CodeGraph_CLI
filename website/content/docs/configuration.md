@@ -50,7 +50,7 @@ embeddings:
 | Key | Default | Used by | Description |
 | --- | --- | --- | --- |
 | `db_path` | `.codegraph/graph.db` | all graph commands | Path to the SQLite database. |
-| `ignore` | see above | scanner, `serve --watch` | Directory names to skip, matched by name at any depth. Entries are trimmed and lowercased. |
+| `ignore` | see above | scanner, `serve --watch` | Directory names to skip, matched by name at any depth. Entries are matched exactly, so they are case-sensitive and not trimmed. |
 | `languages` | `[]` | scanner | If non-empty, only files of these languages are indexed. Entries are trimmed and case-insensitive. Common aliases work: `js`, `ts`, `py`, `rb`, `cs`, `c++`, `cc`, `kt`, `rs` and `golang`. An unknown name matches nothing and prints a warning. |
 | `security.sensitive_patterns` | see above | `audit`, `audit --security` | Name fragments that mark a sensitive symbol. Case-insensitive. |
 | `security.auth_patterns` | see above | `audit`, `audit --security` | Name fragments that mark an auth function. Case-insensitive. |
