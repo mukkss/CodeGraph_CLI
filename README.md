@@ -417,7 +417,7 @@ embeddings:
 | --- | --- | --- | --- |
 | `db_path` | `.codegraph/graph.db` | all graph commands | Path to the SQLite database. |
 | `ignore` | see above | scanner, `serve --watch` | Directory names to skip. Matched by name at any depth. |
-| `languages` | see above | not applied | Read into the config but never checked: every supported extension is indexed. |
+| `languages` | see above | scanner | If non-empty, only files of these languages are indexed. Empty means all supported languages. |
 | `security.sensitive_patterns` | see above | `audit`, `audit --security` | Name fragments that mark a sensitive symbol. Case-insensitive. |
 | `security.auth_patterns` | see above | `audit`, `audit --security` | Name fragments that mark an auth function. Case-insensitive. |
 | `embeddings.provider` | `ollama` | `build --embed`, `search` | Only `ollama` is supported. |
@@ -594,10 +594,6 @@ go vet ./...
 
 - **`search` and `build --embed` require Ollama.** `ollama` is the only embedding
   provider.
-- **Some messages name a command that does not exist.** `search` prints "Have you run
-  'codegraph embed' yet?", and its help text mentions `codegraph embed` and
-  `build --with-embeddings`. The command is `codegraph build --embed`.
-- **The `languages` config key has no effect.** Every supported extension is indexed.
 - **PHP is not parsed.** It appears only in the `serve --watch` trigger list.
 - **Release binaries are Linux amd64 only.** Other platforms need a source build.
 - **`serve --watch` watches only directories that exist at startup.** Directories created
@@ -606,7 +602,7 @@ go vet ./...
   are not followed, which affects `trace`, `path`, `deadcode` and impact results.
 - **`deadcode` and the security scan are heuristics.** Review their findings before
   acting on them.
-- **Only `audit --diff` supports `--json`.** The default audit output is text only.
+- **`audit` without `--diff` has no `--json` output.** Use `trace`, `path`, `deadcode`, `export` or `audit --diff` for JSON.
 
 ## Contributing
 

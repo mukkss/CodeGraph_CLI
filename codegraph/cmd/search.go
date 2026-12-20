@@ -22,8 +22,8 @@ Examples:
   codegraph search "user authentication flow"
 
 Requires embeddings to be generated first:
-  codegraph embed
-  # or: codegraph build --with-embeddings`,
+  codegraph build --embed
+`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		query := strings.Join(args, " ")
@@ -81,7 +81,7 @@ func runSearchCmd(ctx context.Context, query string, limit int) error {
 	}
 
 	if len(results) == 0 {
-		fmt.Println("No results found. Have you run 'codegraph embed' yet?")
+		fmt.Println("No results found. Have you run 'codegraph build --embed' yet?")
 		return nil
 	}
 
