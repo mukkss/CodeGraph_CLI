@@ -245,7 +245,6 @@ func TestScanner_MissingConfigReturnsError(t *testing.T) {
 // so scanning a project whose root is named like an ignored entry (e.g. "dist")
 // returns zero files.
 func TestScanner_BUG_IgnoredRootName(t *testing.T) {
-	t.Skip("BUG: scanner skips the walk root when its base name is in the ignore list")
 
 	parent := chdirTemp(t)
 	root := filepath.Join(parent, "dist")
@@ -264,7 +263,6 @@ func TestScanner_BUG_IgnoredRootName(t *testing.T) {
 // BUG: the `languages` key in config is loaded but never applied; the scanner
 // indexes every supported extension regardless of configuration.
 func TestScanner_BUG_LanguagesFilterIgnored(t *testing.T) {
-	t.Skip("BUG: config.languages is not applied by the scanner")
 
 	root := chdirTemp(t)
 	writeConfig(t, "ignore: []\nlanguages:\n  - go\n")

@@ -131,7 +131,7 @@ func TestParser_SymbolsPerFixture(t *testing.T) {
 			"guarded_process:function", "process_request:function", "start:function", "wrapper:function",
 		}},
 		{"typescript", "sample_typescript.ts", []string{
-			"UserRepository:class", "UserService:class", "createUser:method", "findById:method",
+			"UserData:interface", "UserRepository:class", "UserService:class", "createUser:method", "findById:method",
 			"getUser:method", "handleGetUser:function", "save:method",
 		}},
 		{"java", "sample_java.java", []string{
@@ -320,7 +320,6 @@ func TestCrossLanguageConsistency(t *testing.T) {
 // whole declarator text ("main()", "print_user(struct User* u)") instead of
 // the function name. Calls therefore never join to their symbol.
 func TestParser_BUG_CCallerNames(t *testing.T) {
-	t.Skip("BUG: C/C++ call Caller is the raw declarator text (e.g. \"main()\") not the function name")
 
 	engine := newTestEngine()
 	_, calls := parseFixture(t, engine, "c", "sample_c.c")
@@ -332,7 +331,6 @@ func TestParser_BUG_CCallerNames(t *testing.T) {
 // BUG: Go type_declaration only inspects NamedChild(0), so every spec after
 // the first in a grouped `type ( ... )` block is dropped.
 func TestParser_BUG_GoGroupedTypeDecl(t *testing.T) {
-	t.Skip("BUG: Go grouped type declarations drop all specs after the first")
 
 	engine := newTestEngine()
 	src := []byte("package p\ntype (\n\tA struct{}\n\tB int\n)\n")
@@ -350,7 +348,6 @@ func TestParser_BUG_GoGroupedTypeDecl(t *testing.T) {
 // BUG: C struct_specifier matches type references (e.g. `struct User u;`), so
 // the same struct is reported once per reference rather than once per definition.
 func TestParser_BUG_CStructReferencesNotDefinitions(t *testing.T) {
-	t.Skip("BUG: C struct type references are recorded as struct definitions")
 
 	engine := newTestEngine()
 	symbols, _ := parseFixture(t, engine, "c", "sample_c.c")
@@ -369,7 +366,6 @@ func TestParser_BUG_CStructReferencesNotDefinitions(t *testing.T) {
 // and TypeScript methods leave ParentName empty even though the field is
 // documented as the enclosing class.
 func TestParser_BUG_PythonMethodParentName(t *testing.T) {
-	t.Skip("BUG: ParentName not populated for Python methods (only Go sets it)")
 
 	engine := newTestEngine()
 	symbols, _ := parseFixture(t, engine, "python", "sample_python.py")
@@ -384,7 +380,6 @@ func TestParser_BUG_PythonMethodParentName(t *testing.T) {
 // hard-coded switch that never handles interface_declaration, so interfaces
 // such as UserData in sample_typescript.ts are not extracted.
 func TestParser_BUG_TypeScriptInterfaceMissing(t *testing.T) {
-	t.Skip("BUG: TypeScript interface declarations are not extracted")
 
 	engine := newTestEngine()
 	symbols, _ := parseFixture(t, engine, "typescript", "sample_typescript.ts")
@@ -402,7 +397,6 @@ func TestParser_BUG_TypeScriptInterfaceMissing(t *testing.T) {
 // BUG: Rust method calls keep the receiver ("self.helper", "p.distance") as the
 // callee, so they will not resolve to the method symbol "helper"/"distance".
 func TestParser_BUG_RustMethodCalleeReceiver(t *testing.T) {
-	t.Skip("BUG: Rust method-call callee includes receiver text (self.helper)")
 
 	engine := newTestEngine()
 	_, calls := parseFixture(t, engine, "rust", "sample_rust.rs")

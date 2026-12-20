@@ -27,6 +27,15 @@ func Scan(root string) ([]models.FileRecord, error) {
 		ignored[item] = true
 	}
 
+	// Restrict to configured languages when the list is set
+	var allowedLangs map[string]bool
+	if len(cfg.Languages) > 0 {
+		allowedLangs = map[string]bool{}
+		for _, lang := range cfg.Languages {
+			allowedLangs[lang] = true
+		}
+	}
+
 	err = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
@@ -34,8 +43,9 @@ func Scan(root string) ([]models.FileRecord, error) {
 
 		name := info.Name()
 
-		// Skip ignored directories
-		if info.IsDir() && ignored[name] {
+		// Skip ignored directories below the root. The root itself is the
+		// directory the user asked to scan, so its name is never ignored.
+		if info.IsDir() && path != root && ignored[name] {
 			return filepath.SkipDir
 		}
 
@@ -45,6 +55,9 @@ func Scan(root string) ([]models.FileRecord, error) {
 
 		lang := detectLanguage(path)
 		if lang == "" {
+			return nil
+		}
+		if allowedLangs != nil && !allowedLangs[lang] {
 			return nil
 		}
 
@@ -90,7 +103,6 @@ var extToLang = map[string]string{
 func detectLanguage(path string) string {
 	return extToLang[strings.ToLower(filepath.Ext(path))]
 }
-
 
 func fileHash(path string) (string, error) {
 	f, err := os.Open(path)

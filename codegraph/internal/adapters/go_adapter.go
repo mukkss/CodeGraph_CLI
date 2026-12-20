@@ -48,7 +48,7 @@ func (a *GoAdapter) ExtractSymbols(node *sitter.Node, content []byte) []parser.S
 
 	for i := 0; i < int(node.ChildCount()); i++ {
 		child := node.Child(i)
-		symbols = append(symbols, a.extractFromNode(child, content)...)
+		symbols = append(symbols, a.extractFromNode(child, content, 1)...)
 	}
 
 	return symbols
@@ -88,8 +88,11 @@ func (a *GoAdapter) extractReceiverType(node *sitter.Node, content []byte) strin
 	return ""
 }
 
-func (a *GoAdapter) extractFromNode(node *sitter.Node, content []byte) []parser.Symbol {
+func (a *GoAdapter) extractFromNode(node *sitter.Node, content []byte, depth int) []parser.Symbol {
 	var symbols []parser.Symbol
+	if depth > a.Opts.MaxDepth {
+		return nil
+	}
 
 	switch node.Type() {
 	case "function_declaration":
@@ -115,9 +118,13 @@ func (a *GoAdapter) extractFromNode(node *sitter.Node, content []byte) []parser.
 			})
 		}
 	case "type_declaration":
-		// Handle structs and interfaces
-		typeSpec := node.NamedChild(0)
-		if typeSpec != nil && typeSpec.Type() == "type_spec" {
+		// Handle structs and interfaces. A grouped `type ( ... )` block holds
+		// several type_spec children, so every named child is inspected.
+		for i := 0; i < int(node.NamedChildCount()); i++ {
+			typeSpec := node.NamedChild(i)
+			if typeSpec == nil || typeSpec.Type() != "type_spec" {
+				continue
+			}
 			nameNode := typeSpec.ChildByFieldName("name")
 			typeNode := typeSpec.ChildByFieldName("type")
 			if nameNode != nil && typeNode != nil {
@@ -128,8 +135,8 @@ func (a *GoAdapter) extractFromNode(node *sitter.Node, content []byte) []parser.
 				symbols = append(symbols, parser.Symbol{
 					Name:  nameNode.Content(content),
 					Kind:  kind,
-					Line:  int(node.StartPoint().Row) + 1,
-					Range: a.GetNodeRange(node),
+					Line:  int(typeSpec.StartPoint().Row) + 1,
+					Range: a.GetNodeRange(typeSpec),
 				})
 			}
 		}
@@ -137,7 +144,7 @@ func (a *GoAdapter) extractFromNode(node *sitter.Node, content []byte) []parser.
 
 	for i := 0; i < int(node.ChildCount()); i++ {
 		child := node.Child(i)
-		symbols = append(symbols, a.extractFromNode(child, content)...)
+		symbols = append(symbols, a.extractFromNode(child, content, depth+1)...)
 	}
 
 	return symbols
