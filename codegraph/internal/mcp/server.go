@@ -281,6 +281,12 @@ func dispatchTool(name string, rawArgs json.RawMessage) (string, error) {
 	}
 }
 
+// DispatchTool runs a single tool call without the stdio transport.
+// It exposes the same dispatch used by Serve so handlers can be tested directly.
+func DispatchTool(name string, rawArgs json.RawMessage) (string, error) {
+	return dispatchTool(name, rawArgs)
+}
+
 // --- Tool implementations ---
 
 func toolQuerySymbols(filter string) (string, error) {
