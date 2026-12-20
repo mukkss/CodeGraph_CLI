@@ -51,6 +51,26 @@ func SupportedExtensions() map[string]bool {
 	return out
 }
 
+// ExtensionsFor returns the extensions whose changes should trigger a rebuild
+// when the config lists languages. It applies the same language filter as
+// scanner.Scan: an empty list means every supported extension.
+func ExtensionsFor(languages []string) map[string]bool {
+	out := SupportedExtensions()
+	if len(languages) == 0 {
+		return out
+	}
+	allowed := map[string]bool{}
+	for _, lang := range languages {
+		allowed[lang] = true
+	}
+	for ext, lang := range scanner.Extensions() {
+		if !allowed[lang] {
+			delete(out, ext)
+		}
+	}
+	return out
+}
+
 // IsIgnored reports whether any path segment of path, relative to root, is in ignore.
 func IsIgnored(root, path string, ignore map[string]bool) bool {
 	rel, err := filepath.Rel(root, path)

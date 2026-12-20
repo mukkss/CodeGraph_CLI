@@ -45,6 +45,12 @@ func (r *rebuildRecorder) rebuild(ctx context.Context) error {
 // afterwards are observed.
 func startWatch(t *testing.T, root string, ignore map[string]bool, rebuild func(context.Context) error, report func(error)) {
 	t.Helper()
+	startWatchExts(t, root, ignore, map[string]bool{".go": true}, rebuild, report)
+}
+
+// startWatchExts is startWatch with an explicit set of triggering extensions.
+func startWatchExts(t *testing.T, root string, ignore, exts map[string]bool, rebuild func(context.Context) error, report func(error)) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan struct{})
 	done := make(chan error, 1)
@@ -52,7 +58,7 @@ func startWatch(t *testing.T, root string, ignore map[string]bool, rebuild func(
 		done <- watch.Run(ctx, watch.Config{
 			Root:       root,
 			Ignore:     ignore,
-			Extensions: map[string]bool{".go": true},
+			Extensions: exts,
 			Rebuild:    rebuild,
 			Report:     report,
 			Debounce:   watchDebounce,
@@ -273,6 +279,32 @@ func TestWatch_BuildErrorReported(t *testing.T) {
 	case <-time.After(watchDeadline):
 		t.Fatal("build error was not reported")
 	}
+}
+
+func TestWatch_LanguagesFilterGatesRebuilds(t *testing.T) {
+	t.Run("listed language triggers, other language does not", func(t *testing.T) {
+		root := t.TempDir()
+		r := newRecorder(nil)
+		startWatchExts(t, root, nil, watch.ExtensionsFor([]string{"go"}), r.rebuild, nil)
+
+		writeWatchFile(t, filepath.Join(root, "app.py"))
+		noCallWithin(t, r, watchQuiet)
+
+		writeWatchFile(t, filepath.Join(root, "main.go"))
+		waitCall(t, r)
+	})
+
+	t.Run("empty languages triggers on every supported language", func(t *testing.T) {
+		root := t.TempDir()
+		r := newRecorder(nil)
+		startWatchExts(t, root, nil, watch.ExtensionsFor(nil), r.rebuild, nil)
+
+		writeWatchFile(t, filepath.Join(root, "app.py"))
+		waitCall(t, r)
+
+		writeWatchFile(t, filepath.Join(root, "main.go"))
+		waitCall(t, r)
+	})
 }
 
 func TestSupportedExtensions_FromRegistry(t *testing.T) {

@@ -73,7 +73,7 @@ func runWatcher(ctx context.Context) error {
 	return watch.Run(ctx, watch.Config{
 		Root:       root,
 		Ignore:     ignored,
-		Extensions: watch.SupportedExtensions(),
+		Extensions: watch.ExtensionsFor(cfg.Languages),
 		Rebuild:    rebuildGraph,
 		Report: func(err error) {
 			if err != nil {

@@ -261,8 +261,8 @@ func TestScanner_BUG_IgnoredRootName(t *testing.T) {
 	}
 }
 
-// BUG: the `languages` key in config is loaded but never applied; the scanner
-// indexes every supported extension regardless of configuration.
+// TestScanner_BUG_LanguagesFilterIgnored asserts that with `languages: [go]` the
+// scanner returns only the Go file and skips the Python file in the same tree.
 func TestScanner_BUG_LanguagesFilterIgnored(t *testing.T) {
 
 	root := chdirTemp(t)
