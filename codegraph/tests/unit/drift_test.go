@@ -10,7 +10,7 @@ import (
 )
 
 // sameFileFile builds a file whose symbols and calls all live inside it, so
-// edges resolve to_symbol immediately (cross-file edges do not; see BUG notes).
+// edges resolve to_symbol immediately (cross-file edges get it from ResolveBareEdges).
 func sameFileFile(path string, names []string, calls [][2]string) fixtureFile {
 	f := fixtureFile{Path: path, Lang: "go"}
 	for i, n := range names {
@@ -21,8 +21,6 @@ func sameFileFile(path string, names []string, calls [][2]string) fixtureFile {
 	}
 	return f
 }
-
-const bugCrossFileCycles = "BUG: cross-file call edges have to_symbol=0, so GetAllCallEdges (and cycle detection) cannot see them"
 
 func TestDrift_EmptyGraph(t *testing.T) {
 	openGraphFixture(t)
@@ -234,9 +232,7 @@ func TestDrift_RenderHealthyGraph(t *testing.T) {
 	}
 }
 
-// BUG: cross-file cycles are invisible because edges are stored with to_symbol=0.
 func TestDrift_CrossFileCycleDetected(t *testing.T) {
-	t.Skip(bugCrossFileCycles)
 	openGraphFixture(t)
 	indexFixtures(t, []fixtureFile{
 		{Path: "a/a.go", Lang: "go", Symbols: []parser.Symbol{fixSym("a/a.go", "A", 1)},
