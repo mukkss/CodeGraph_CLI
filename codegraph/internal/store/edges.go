@@ -238,6 +238,54 @@ func GetAllEdges() ([][2]string, error) {
 	return edges, nil
 }
 
+// GetCallersQN returns the bare names of symbols with a CALLS edge into any
+// symbol named `name`, matching on qualified names so cross-file edges (which
+// have no to_symbol id) are included.
+func GetCallersQN(name string) ([]string, error) {
+	db, err := DB()
+	if err != nil {
+		return nil, err
+	}
+
+	qnRows, err := db.Query(`SELECT DISTINCT qualified_name FROM symbols WHERE name = ? AND qualified_name != ''`, name)
+	if err != nil {
+		return nil, err
+	}
+	var targets []string
+	for qnRows.Next() {
+		var qn string
+		if err := qnRows.Scan(&qn); err == nil {
+			targets = append(targets, qn)
+		}
+	}
+	qnRows.Close()
+
+	seen := map[string]bool{}
+	var out []string
+	for _, qn := range targets {
+		rows, err := db.Query(`
+			SELECT DISTINCT source_qualified FROM edges
+			WHERE type = 'CALLS' AND target_qualified = ? AND source_qualified != ''
+		`, qn)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var src string
+			if err := rows.Scan(&src); err != nil {
+				continue
+			}
+			bare := extractNameFromQN(src)
+			if bare != "" && !seen[bare] {
+				seen[bare] = true
+				out = append(out, bare)
+			}
+		}
+		rows.Close()
+	}
+	return out, nil
+}
+
 // GetFileDependencies returns the distinct qualified names of symbols called/used by any symbol inside the given file.
 // This is used for Import-Aware Connectivity context generation.
 func GetFileDependencies(filePath string) ([]string, error) {
