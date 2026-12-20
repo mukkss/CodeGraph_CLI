@@ -100,6 +100,16 @@ var extToLang = map[string]string{
 	".kt":   "kotlin",
 }
 
+// Extensions returns a copy of the extension -> language map that decides
+// which files are parsed. Keys include the leading dot and are lowercase.
+func Extensions() map[string]string {
+	out := make(map[string]string, len(extToLang))
+	for ext, lang := range extToLang {
+		out[ext] = lang
+	}
+	return out
+}
+
 func detectLanguage(path string) string {
 	return extToLang[strings.ToLower(filepath.Ext(path))]
 }
