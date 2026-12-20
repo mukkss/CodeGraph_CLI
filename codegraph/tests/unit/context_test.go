@@ -231,7 +231,6 @@ func TestContext_MaxFilesCap(t *testing.T) {
 // BUG: buildSummary's "raw" branch writes file contents verbatim, although its
 // comment promises to strip boilerplate. stripBoilerplate is only applied in auto.
 func TestContext_RawLevelStripsBoilerplate(t *testing.T) {
-	t.Skip("BUG: detailLevel=raw returns file contents without stripBoilerplate, unlike the documented behaviour")
 	contextFixture(t)
 
 	res, err := ctxengine.Generate("login", "raw")

@@ -20,7 +20,10 @@ func WriteCypher(nodes []VisNode, edges []VisEdge, outputPath string) error {
 		label := cypherEscape(n.Label)
 		id := cypherEscape(n.ID)
 		// Sanitize node label to valid Cypher label (alphanumeric + underscore)
-		kindupper := strings.ToUpper(n.Kind[:1]) + strings.ToLower(n.Kind[1:])
+		kindupper := ""
+		if n.Kind != "" {
+			kindupper = strings.ToUpper(n.Kind[:1]) + strings.ToLower(n.Kind[1:])
+		}
 		ftype := nonAlphaNum.ReplaceAllString(kindupper, "")
 		if ftype == "" || !isAlpha(ftype[0]) {
 			ftype = "Entity"

@@ -39,7 +39,7 @@ func NameCommunity(nodes []string) string {
 		// 2. Symbol Count (if it's a class/struct/type)
 		if symName != "" {
 			symbolCounts[symName]++
-			
+
 			// 3. Keyword Extraction
 			words := tokenize(symName)
 			for _, w := range words {
@@ -50,17 +50,24 @@ func NameCommunity(nodes []string) string {
 
 	// Heuristic 1: Dominant File (>50%)
 	total := len(nodes)
-	for file, count := range fileCounts {
-		if float64(count)/float64(total) > 0.5 {
+	for _, file := range sortedKeys(fileCounts) {
+		if float64(fileCounts[file])/float64(total) > 0.5 {
 			return file + "-module"
 		}
 	}
 
-	// Heuristic 2: Dominant Class (if any class name matches many symbols)
-	// (Often classes are used as prefixes for methods)
-	for sym, count := range symbolCounts {
-		if float64(count)/float64(total) > 0.3 && len(sym) > 3 {
-			return strings.ToLower(sym) + "-engine"
+	// Heuristic 2: Dominant Class. Only meaningful for communities of at least
+	// four members; in smaller ones a single symbol is trivially a large share.
+	// Ties on count are broken by name so the result is deterministic.
+	if total >= 4 {
+		bestSym, bestCount := "", 0
+		for _, sym := range sortedKeys(symbolCounts) {
+			if c := symbolCounts[sym]; c > bestCount {
+				bestSym, bestCount = sym, c
+			}
+		}
+		if bestSym != "" && float64(bestCount)/float64(total) > 0.3 && len(bestSym) > 3 {
+			return strings.ToLower(bestSym) + "-engine"
 		}
 	}
 
@@ -70,14 +77,18 @@ func NameCommunity(nodes []string) string {
 		v int
 	}
 	var ss []kv
-	for k, v := range wordCounts {
+	for _, k := range sortedKeys(wordCounts) {
 		if len(k) < 3 { // skip short words
 			continue
 		}
-		ss = append(ss, kv{k, v})
+		ss = append(ss, kv{k, wordCounts[k]})
 	}
-	sort.Slice(ss, func(i, j int) bool {
-		return ss[i].v > ss[j].v
+	// Sort by count descending, then keyword ascending, so ties are stable.
+	sort.SliceStable(ss, func(i, j int) bool {
+		if ss[i].v != ss[j].v {
+			return ss[i].v > ss[j].v
+		}
+		return ss[i].k < ss[j].k
 	})
 
 	if len(ss) >= 2 {
@@ -87,6 +98,16 @@ func NameCommunity(nodes []string) string {
 	}
 
 	return "shared-utility"
+}
+
+// sortedKeys returns the keys of m in ascending order.
+func sortedKeys(m map[string]int) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // tokenize splits camelCase or snake_case names into words.
