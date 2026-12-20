@@ -50,12 +50,8 @@ ignore:
   - dist
   - build
 
-languages:
-  - go
-  - python
-  - javascript
-  - typescript
-  - java
+# Languages to index. Empty ([]) means all supported languages.
+languages: []
 
 security:
   sensitive_patterns:

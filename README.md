@@ -11,8 +11,8 @@ query the graph directly.
 
 - **Indexing with tree-sitter** for 11 languages: Go, Python, JavaScript, TypeScript, Java,
   Rust, C, C++, C#, Ruby and Kotlin. `build` re-parses only files whose SHA-256 hash changed.
-  The default `config.yaml` written by `init` sets `languages` to Go, Python, JavaScript,
-  TypeScript and Java, so the other languages are skipped until you add them to that list.
+  The default `config.yaml` written by `init` leaves `languages` empty, so all supported
+  languages are indexed. Set a list to restrict indexing to those languages.
 - **Semantic search** over symbol embeddings with `search`. It needs Ollama; see
   [Semantic search](#semantic-search).
 - **Callers and callees** with `trace`, including transitive blast radius with `--full`.
@@ -136,7 +136,7 @@ codegraph build --embed
 ### clean
 
 Deletes `.codegraph/` (config, database, state, logs), a legacy `.codegraph.yaml`, and the
-`.mcp.json` written by `install`, if present. Indexed data is lost; run `init` again to start over.
+`.mcp.json` written by `install`, if present. Each target is removed only if it exists. Indexed data is lost; run `init` again to start over.
 
 | Flag | Description |
 | --- | --- |
@@ -416,12 +416,8 @@ ignore:
   - dist
   - build
 
-languages:
-  - go
-  - python
-  - javascript
-  - typescript
-  - java
+# Languages to index. Empty ([]) means all supported languages.
+languages: []
 
 security:
   sensitive_patterns:
@@ -449,7 +445,7 @@ embeddings:
 | --- | --- | --- | --- |
 | `db_path` | `.codegraph/graph.db` | all graph commands | Path to the SQLite database. |
 | `ignore` | see above | scanner, `serve --watch` | Directory names to skip. Matched by name at any depth. |
-| `languages` | see above | scanner | If non-empty, only files of these languages are indexed. Empty means all supported languages. The default config from `init` is not empty. |
+| `languages` | see above | scanner | If non-empty, only files of these languages are indexed. Empty means all supported languages. The default config from `init` is empty, so all supported languages are indexed. |
 | `security.sensitive_patterns` | see above | `audit`, `audit --security` | Name fragments that mark a sensitive symbol. Case-insensitive. |
 | `security.auth_patterns` | see above | `audit`, `audit --security` | Name fragments that mark an auth function. Case-insensitive. |
 | `embeddings.provider` | `ollama` | `build --embed`, `search` | Only `ollama` is supported. |
@@ -478,8 +474,8 @@ fails with an error if the server or model is unavailable.
 
 ## Supported languages
 
-The scanner maps these extensions to languages. Files with other extensions are not
-indexed.
+The default config indexes all of the languages below. The scanner maps these extensions
+to languages. Files with other extensions are not indexed.
 
 | Language | Extensions | Adapter file (`internal/adapters/`) |
 | --- | --- | --- |

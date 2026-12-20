@@ -14,8 +14,11 @@ var cleanForce bool
 var cleanCmd = &cobra.Command{
 	Use:   "clean",
 	Short: "Remove all files created by 'codegraph init'",
-	Long: `Deletes the .codegraph/ directory (config, database, logs, state) and the
-legacy .codegraph.yaml root config file if present.
+	Long: `Deletes the following targets if present:
+
+  .codegraph/       config, database, logs and state
+  .codegraph.yaml   legacy root config file
+  .mcp.json         MCP client config written by 'codegraph install'
 
 All indexed graph data will be lost. Run 'codegraph init' again to start fresh.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
