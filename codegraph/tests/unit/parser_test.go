@@ -28,7 +28,6 @@ func TestParser_MultiLanguageFixtures(t *testing.T) {
 		{"csharp", "sample_csharp.cs", 3, 1, []string{"Service", "Run"}},
 		{"ruby", "sample_ruby.rb", 4, 1, []string{"Logger", "log"}},
 		{"kotlin", "sample_kotlin.kt", 4, 1, []string{"App", "main"}},
-
 	}
 
 	engine := parser.NewEngine()
@@ -101,6 +100,6 @@ func TestCrossLanguageConsistency(t *testing.T) {
 		t.Errorf("Expected 2+ symbols. Go: %d, Java: %d", len(goSyms), len(javaSyms))
 	}
 	if len(goCalls) < 1 || len(javaCalls) < 1 {
-		t.Errorf("Expected 1+ call. Go: %d, Java: %d", len(goCalls), len(javaCalls) )
+		t.Errorf("Expected 1+ call. Go: %d, Java: %d", len(goCalls), len(javaCalls))
 	}
 }
