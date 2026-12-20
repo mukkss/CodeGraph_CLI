@@ -14,7 +14,7 @@ func TestBuildVisGraph_Correctness(t *testing.T) {
 		{Name: "db.Query", Kind: "function", Path: "db.go"},
 		{Name: "main.Run", Kind: "function", Path: "main.go"},
 	}
-	
+
 	// main.Run calls auth.Login and db.Query
 	// auth.Login calls db.Query
 	edges := [][2]string{
@@ -22,7 +22,7 @@ func TestBuildVisGraph_Correctness(t *testing.T) {
 		{"main.Run", "db.Query"},
 		{"auth.Login", "db.Query"},
 	}
-	
+
 	// Mock community detection result
 	communities := map[int][]string{
 		0: {"main.Run"},
@@ -53,7 +53,7 @@ func TestBuildVisGraph_Correctness(t *testing.T) {
 	for _, n := range nodes {
 		nodeMap[n.ID] = n
 	}
-	
+
 	if nodeMap["auth.Login"].Color != nodeMap["db.Query"].Color {
 		t.Error("nodes in same community should have same color")
 	}
