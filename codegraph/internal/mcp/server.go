@@ -9,6 +9,7 @@ import (
 
 	ctxengine "github.com/mukkss/CodeGraph_CLI/codegraph/internal/context"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/drift"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/pathfind"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 )
 
@@ -174,6 +175,28 @@ func allTools() []Tool {
 			},
 		},
 		{
+			Name:        "find_path",
+			Description: "Find the shortest chain of call edges between two symbols. By default follows outgoing calls from 'from' to 'to'; set undirected to follow edges in either direction. Returns an error when no path exists.",
+			InputSchema: InputSchema{
+				Type: "object",
+				Properties: map[string]Property{
+					"from": {
+						Type:        "string",
+						Description: "Symbol the path starts at",
+					},
+					"to": {
+						Type:        "string",
+						Description: "Symbol the path ends at",
+					},
+					"undirected": {
+						Type:        "boolean",
+						Description: "Follow call edges in either direction (default false)",
+					},
+				},
+				Required: []string{"from", "to"},
+			},
+		},
+		{
 			Name:        "detect_drift",
 			Description: "Run architectural drift analysis on the repository. Detects circular dependencies, god files, and coupling regressions compared to the previous snapshot.",
 			InputSchema: InputSchema{
@@ -184,6 +207,12 @@ func allTools() []Tool {
 }
 
 // --- Tool dispatch ---
+
+// CallTool dispatches a tool call by name with raw JSON arguments. It is the
+// same entry point the MCP server uses and is exported for tests.
+func CallTool(name string, rawArgs json.RawMessage) (string, error) {
+	return dispatchTool(name, rawArgs)
+}
 
 func dispatchTool(name string, rawArgs json.RawMessage) (string, error) {
 	switch name {
@@ -232,6 +261,17 @@ func dispatchTool(name string, rawArgs json.RawMessage) (string, error) {
 			return "", fmt.Errorf("task argument required")
 		}
 		return toolGetContext(args.Task)
+
+	case "find_path":
+		var args struct {
+			From       string `json:"from"`
+			To         string `json:"to"`
+			Undirected bool   `json:"undirected"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil || args.From == "" || args.To == "" {
+			return "", fmt.Errorf("from and to arguments required")
+		}
+		return toolFindPath(args.From, args.To, args.Undirected)
 
 	case "detect_drift":
 		return toolDetectDrift()
@@ -338,6 +378,24 @@ func toolListFiles() (string, error) {
 	return sb.String(), nil
 }
 
+func toolFindPath(from, to string, undirected bool) (string, error) {
+	g, err := store.LoadPathGraph()
+	if err != nil {
+		return "", err
+	}
+	chain, err := pathfind.Find(g.Nodes, g.Edges, from, to, undirected)
+	if err != nil {
+		return "", err
+	}
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("Path from '%s' to '%s' (%d hop(s)):\n", from, to, len(chain)-1))
+	for i, name := range chain {
+		loc := g.Locations[name]
+		sb.WriteString(fmt.Sprintf("%d. %s (%s:%d)\n", i+1, name, loc.Path, loc.Line))
+	}
+	return sb.String(), nil
+}
+
 func toolGetContext(task string) (string, error) {
 	result, err := ctxengine.Generate(task, "auto")
 	if err != nil {
@@ -353,7 +411,6 @@ func toolDetectDrift() (string, error) {
 	}
 	return drift.RenderReport(report), nil
 }
-
 
 func sendResponse(enc *json.Encoder, resp Response) {
 	_ = enc.Encode(resp)
