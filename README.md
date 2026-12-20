@@ -11,6 +11,8 @@ query the graph directly.
 
 - **Indexing with tree-sitter** for 11 languages: Go, Python, JavaScript, TypeScript, Java,
   Rust, C, C++, C#, Ruby and Kotlin. `build` re-parses only files whose SHA-256 hash changed.
+  The default `config.yaml` written by `init` sets `languages` to Go, Python, JavaScript,
+  TypeScript and Java, so the other languages are skipped until you add them to that list.
 - **Semantic search** over symbol embeddings with `search`. It needs Ollama; see
   [Semantic search](#semantic-search).
 - **Callers and callees** with `trace`, including transitive blast radius with `--full`.
@@ -66,7 +68,7 @@ Tags matching `v*` trigger `.github/workflows/release.yml`, which runs GoRelease
 The current configuration builds:
 
 - `linux/amd64` only. Other platforms need a source build.
-- An archive named `codegraph_<version>_linux_amd64` containing `README.md` and `LICENSE`.
+- An archive named `codegraph_<version>_linux_amd64.tar.gz` containing `README.md` and `LICENSE`.
 - A `checksums.txt` file. `codegraph version --update` verifies the archive against it
   when present.
 
@@ -133,8 +135,8 @@ codegraph build --embed
 
 ### clean
 
-Deletes `.codegraph/` (config, database, state, logs) and a legacy `.codegraph.yaml`
-if present. Indexed data is lost; run `init` again to start over.
+Deletes `.codegraph/` (config, database, state, logs), a legacy `.codegraph.yaml`, and the
+`.mcp.json` written by `install`, if present. Indexed data is lost; run `init` again to start over.
 
 | Flag | Description |
 | --- | --- |
@@ -365,7 +367,8 @@ Add `"--watch"` to `args` to rebuild the graph automatically while the server ru
 directory, which is also the directory `build` scans, and runs `codegraph build` as a
 subprocess when a file changes:
 
-- Only files with an extension of a supported language trigger a rebuild.
+- Changes to files with a supported-language extension trigger a rebuild, as do removals or
+  renames of paths without an extension (possible directories) and any new directory.
 - Directories named in `ignore` (for example `.git`, `.codegraph`, `node_modules`) are
   skipped at any depth, and events inside them are ignored.
 - A rebuild starts 300ms after the last relevant event, so a burst of saves produces one
@@ -446,7 +449,7 @@ embeddings:
 | --- | --- | --- | --- |
 | `db_path` | `.codegraph/graph.db` | all graph commands | Path to the SQLite database. |
 | `ignore` | see above | scanner, `serve --watch` | Directory names to skip. Matched by name at any depth. |
-| `languages` | see above | scanner | If non-empty, only files of these languages are indexed. Empty means all supported languages. |
+| `languages` | see above | scanner | If non-empty, only files of these languages are indexed. Empty means all supported languages. The default config from `init` is not empty. |
 | `security.sensitive_patterns` | see above | `audit`, `audit --security` | Name fragments that mark a sensitive symbol. Case-insensitive. |
 | `security.auth_patterns` | see above | `audit`, `audit --security` | Name fragments that mark an auth function. Case-insensitive. |
 | `embeddings.provider` | `ollama` | `build --embed`, `search` | Only `ollama` is supported. |
@@ -492,8 +495,7 @@ indexed.
 | Ruby | `.rb` | `ruby_adapter.go` |
 | Kotlin | `.kt` | `kotlin_adapter.go` |
 
-PHP is not supported. `serve --watch` includes `.php` in its list of extensions that
-trigger a rebuild, but no parser exists for it.
+PHP is not supported: it has no extension mapping and no adapter.
 
 ## Output formats
 
