@@ -69,7 +69,7 @@ func TestWriteHTML_XSSSafety(t *testing.T) {
 	nodes := []export.VisNode{
 		{ID: "n1", Label: "</script><script>alert(1)</script>", Kind: "function"},
 	}
-	
+
 	err := export.WriteHTML(nodes, nil, nil, nil, outPath)
 	if err != nil {
 		t.Fatal(err)
@@ -81,9 +81,9 @@ func TestWriteHTML_XSSSafety(t *testing.T) {
 	}
 
 	// Check for the XSS safety replacement: </ -> <\/
-	// Note: html/template.JS might be doing its own JSON-safe escaping 
+	// Note: html/template.JS might be doing its own JSON-safe escaping
 	// which might be different from our manual <\/ replacement.
-	
+
 	// We expect the one in the nodes data to be escaped.
 	if strings.Contains(string(content), `<\/script>`) {
 		t.Log("XSS safety escaping found")
