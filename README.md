@@ -98,6 +98,9 @@ Global flags, available on every command:
 
 Logs go to stderr by default.
 
+Every command accepts `--help`. Cobra also provides `help` (for example `codegraph help trace`)
+and `completion` (shell completion scripts for bash, zsh, fish and PowerShell).
+
 ### init
 
 Creates `.codegraph/` with `config.yaml`, `state.yaml`, the SQLite database `graph.db`
