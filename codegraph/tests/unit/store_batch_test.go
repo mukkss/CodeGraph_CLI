@@ -10,7 +10,7 @@ import (
 	"github.com/mukkss/CodeGraph_CLI/codegraph/tests/testutil"
 )
 
-func sym(name string, kind parser.NodeKind, line int, parent string) parser.Symbol {
+func storeSym(name string, kind parser.NodeKind, line int, parent string) parser.Symbol {
 	return parser.Symbol{
 		Name:       name,
 		Kind:       kind,
@@ -24,9 +24,9 @@ func TestStoreBatch_SaveFileResultsWritesFileSymbolsAndEdges(t *testing.T) {
 	testutil.StoreWorkspace(t)
 
 	symbols := []parser.Symbol{
-		sym("Run", parser.KindFunction, 3, ""),
-		sym("Helper", parser.KindFunction, 10, ""),
-		sym("start", parser.KindMethod, 20, "Service"),
+		storeSym("Run", parser.KindFunction, 3, ""),
+		storeSym("Helper", parser.KindFunction, 10, ""),
+		storeSym("start", parser.KindMethod, 20, "Service"),
 	}
 	calls := []parser.Call{
 		{Caller: "Run", Callee: "Helper", Line: 4, File: "main.go"},
@@ -76,8 +76,8 @@ func TestStoreBatch_SaveFileResultsStoresQualifiedEdgeNames(t *testing.T) {
 	testutil.StoreWorkspace(t)
 
 	symbols := []parser.Symbol{
-		sym("Run", parser.KindFunction, 1, ""),
-		sym("Helper", parser.KindFunction, 5, ""),
+		storeSym("Run", parser.KindFunction, 1, ""),
+		storeSym("Helper", parser.KindFunction, 5, ""),
 	}
 	calls := []parser.Call{{Caller: "Run", Callee: "Helper"}}
 	if err := store.SaveFileResults("main.go", "go", "h", symbols, calls); err != nil {
@@ -100,11 +100,11 @@ func TestStoreBatch_SaveFileResultsStoresQualifiedEdgeNames(t *testing.T) {
 func TestStoreBatch_SaveFileResultsReplacesSymbolsOnResave(t *testing.T) {
 	testutil.StoreWorkspace(t)
 
-	first := []parser.Symbol{sym("Old", parser.KindFunction, 1, ""), sym("Keep", parser.KindFunction, 2, "")}
+	first := []parser.Symbol{storeSym("Old", parser.KindFunction, 1, ""), storeSym("Keep", parser.KindFunction, 2, "")}
 	if err := store.SaveFileResults("a.go", "go", "h1", first, nil); err != nil {
 		t.Fatal(err)
 	}
-	second := []parser.Symbol{sym("Keep", parser.KindFunction, 2, "")}
+	second := []parser.Symbol{storeSym("Keep", parser.KindFunction, 2, "")}
 	if err := store.SaveFileResults("a.go", "go", "h2", second, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestStoreBatch_SaveFileResultsReplacesSymbolsOnResave(t *testing.T) {
 func TestStoreBatch_SaveFileResultsSkipsCallWithUnknownCaller(t *testing.T) {
 	testutil.StoreWorkspace(t)
 
-	symbols := []parser.Symbol{sym("Run", parser.KindFunction, 1, "")}
+	symbols := []parser.Symbol{storeSym("Run", parser.KindFunction, 1, "")}
 	calls := []parser.Call{{Caller: "Ghost", Callee: "Run"}}
 	if err := store.SaveFileResults("a.go", "go", "h", symbols, calls); err != nil {
 		t.Fatal(err)
@@ -139,7 +139,7 @@ func TestStoreBatch_SaveFileResultsSkipsCallWithUnknownCaller(t *testing.T) {
 func TestStoreBatch_SaveFileResultsKeepsBareCalleeForCrossFile(t *testing.T) {
 	testutil.StoreWorkspace(t)
 
-	symbols := []parser.Symbol{sym("Run", parser.KindFunction, 1, "")}
+	symbols := []parser.Symbol{storeSym("Run", parser.KindFunction, 1, "")}
 	calls := []parser.Call{{Caller: "Run", Callee: "Remote"}}
 	if err := store.SaveFileResults("a.go", "go", "h", symbols, calls); err != nil {
 		t.Fatal(err)

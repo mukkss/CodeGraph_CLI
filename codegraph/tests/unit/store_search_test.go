@@ -29,10 +29,10 @@ func seedSearchFile(t *testing.T) {
 	t.Helper()
 	if err := store.SaveFileResults("auth/session.go", "go", "h",
 		[]parser.Symbol{
-			sym("ValidateToken", parser.KindFunction, 1, ""),
-			sym("validate", parser.KindFunction, 10, ""),
-			sym("UserStore", parser.KindClass, 20, ""),
-			sym("parseHeader", parser.KindFunction, 30, ""),
+			storeSym("ValidateToken", parser.KindFunction, 1, ""),
+			storeSym("validate", parser.KindFunction, 10, ""),
+			storeSym("UserStore", parser.KindClass, 20, ""),
+			storeSym("parseHeader", parser.KindFunction, 30, ""),
 		}, nil); err != nil {
 		t.Fatal(err)
 	}
