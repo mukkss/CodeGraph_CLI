@@ -47,12 +47,12 @@ func TestStoreResolve_UniqueNameResolvesAcrossFiles(t *testing.T) {
 	testutil.StoreWorkspace(t)
 
 	if err := store.SaveFileResults("a/main.go", "go", "h1",
-		[]parser.Symbol{sym("Run", parser.KindFunction, 1, "")},
+		[]parser.Symbol{storeSym("Run", parser.KindFunction, 1, "")},
 		[]parser.Call{{Caller: "Run", Callee: "Remote"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveFileResults("b/remote.go", "go", "h2",
-		[]parser.Symbol{sym("Remote", parser.KindFunction, 1, "")}, nil); err != nil {
+		[]parser.Symbol{storeSym("Remote", parser.KindFunction, 1, "")}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -74,16 +74,16 @@ func TestStoreResolve_AmbiguousNameLeftUnresolved(t *testing.T) {
 
 	// Two candidates in unrelated directories: no same-file or same-dir match.
 	if err := store.SaveFileResults("app/main.go", "go", "h",
-		[]parser.Symbol{sym("Run", parser.KindFunction, 1, "")},
+		[]parser.Symbol{storeSym("Run", parser.KindFunction, 1, "")},
 		[]parser.Call{{Caller: "Run", Callee: "Util"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveFileResults("x/util.go", "go", "h",
-		[]parser.Symbol{sym("Util", parser.KindFunction, 1, "")}, nil); err != nil {
+		[]parser.Symbol{storeSym("Util", parser.KindFunction, 1, "")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveFileResults("y/util.go", "go", "h",
-		[]parser.Symbol{sym("Util", parser.KindFunction, 1, "")}, nil); err != nil {
+		[]parser.Symbol{storeSym("Util", parser.KindFunction, 1, "")}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,14 +101,14 @@ func TestStoreResolve_PrefersSameFile(t *testing.T) {
 
 	if err := store.SaveFileResults("pkg/a.go", "go", "h",
 		[]parser.Symbol{
-			sym("Run", parser.KindFunction, 1, ""),
-			sym("Helper", parser.KindFunction, 5, ""),
+			storeSym("Run", parser.KindFunction, 1, ""),
+			storeSym("Helper", parser.KindFunction, 5, ""),
 		},
 		[]parser.Call{{Caller: "Run", Callee: "Helper"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveFileResults("other/b.go", "go", "h",
-		[]parser.Symbol{sym("Helper", parser.KindFunction, 1, "")}, nil); err != nil {
+		[]parser.Symbol{storeSym("Helper", parser.KindFunction, 1, "")}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -124,16 +124,16 @@ func TestStoreResolve_PrefersSameDirectoryWhenAmbiguous(t *testing.T) {
 
 	// Caller's bare callee exists in two places; only one shares the caller's directory.
 	if err := store.SaveFileResults("pkg/a.go", "go", "h",
-		[]parser.Symbol{sym("Run", parser.KindFunction, 1, "")},
+		[]parser.Symbol{storeSym("Run", parser.KindFunction, 1, "")},
 		[]parser.Call{{Caller: "Run", Callee: "Load"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveFileResults("pkg/loader.go", "go", "h",
-		[]parser.Symbol{sym("Load", parser.KindFunction, 1, "")}, nil); err != nil {
+		[]parser.Symbol{storeSym("Load", parser.KindFunction, 1, "")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveFileResults("elsewhere/loader.go", "go", "h",
-		[]parser.Symbol{sym("Load", parser.KindFunction, 1, "")}, nil); err != nil {
+		[]parser.Symbol{storeSym("Load", parser.KindFunction, 1, "")}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -150,7 +150,7 @@ func TestStoreResolve_UnknownCalleeStaysBare(t *testing.T) {
 	testutil.StoreWorkspace(t)
 
 	if err := store.SaveFileResults("a.go", "go", "h",
-		[]parser.Symbol{sym("Run", parser.KindFunction, 1, "")},
+		[]parser.Symbol{storeSym("Run", parser.KindFunction, 1, "")},
 		[]parser.Call{{Caller: "Run", Callee: "fmt.Println"}}); err != nil {
 		t.Fatal(err)
 	}

@@ -37,9 +37,9 @@ func seedChain(t *testing.T, extra ...parser.Call) {
 	}, extra...)
 	if err := store.SaveFileResults("a.go", "go", "h",
 		[]parser.Symbol{
-			sym("A", parser.KindFunction, 1, ""),
-			sym("B", parser.KindFunction, 2, ""),
-			sym("C", parser.KindFunction, 3, ""),
+			storeSym("A", parser.KindFunction, 1, ""),
+			storeSym("B", parser.KindFunction, 2, ""),
+			storeSym("C", parser.KindFunction, 3, ""),
 		}, calls); err != nil {
 		t.Fatal(err)
 	}
