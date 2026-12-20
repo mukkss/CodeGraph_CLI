@@ -59,10 +59,7 @@ func ExtensionsFor(languages []string) map[string]bool {
 	if len(languages) == 0 {
 		return out
 	}
-	allowed := map[string]bool{}
-	for _, lang := range languages {
-		allowed[lang] = true
-	}
+	allowed, _ := scanner.ResolveLanguages(languages)
 	for ext, lang := range scanner.Extensions() {
 		if !allowed[lang] {
 			delete(out, ext)

@@ -445,7 +445,7 @@ embeddings:
 | --- | --- | --- | --- |
 | `db_path` | `.codegraph/graph.db` | all graph commands | Path to the SQLite database. |
 | `ignore` | see above | scanner, `serve --watch` | Directory names to skip. Matched by name at any depth. |
-| `languages` | see above | scanner | If non-empty, only files of these languages are indexed. Empty means all supported languages. The default config from `init` is empty, so all supported languages are indexed. |
+| `languages` | see above | scanner | If non-empty, only files of these languages are indexed. Entries are trimmed and case-insensitive (`"Go"`, `"go"`, `" JS "` all work). Common aliases are accepted: `js`, `ts`, `py`, `rb`, `cs`, `c++`/`cc`, `kt`, `rs`, `golang`. Unknown entries are skipped with a warning that lists the valid names. Empty means all supported languages. The default config from `init` is empty, so all supported languages are indexed. |
 | `security.sensitive_patterns` | see above | `audit`, `audit --security` | Name fragments that mark a sensitive symbol. Case-insensitive. |
 | `security.auth_patterns` | see above | `audit`, `audit --security` | Name fragments that mark an auth function. Case-insensitive. |
 | `embeddings.provider` | `ollama` | `build --embed`, `search` | Only `ollama` is supported. |
