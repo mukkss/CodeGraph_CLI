@@ -214,7 +214,7 @@ func TestContext_MaxFilesCap(t *testing.T) {
 		path := fmt.Sprintf("svc%d/login.go", i)
 		files = append(files, fixtureFile{
 			Path: path, Lang: "go",
-			Symbols: []parser.Symbol{sym(path, "login", 1)},
+			Symbols: []parser.Symbol{fixSym(path, "login", 1)},
 		})
 	}
 	indexFixtures(t, files)
