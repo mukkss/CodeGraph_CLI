@@ -5,7 +5,42 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/config"
+	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
 )
+
+// StoreWorkspace chdirs into a fresh temp directory, creates the default
+// .codegraph/config.yaml, initializes the graph schema and resets the store
+// singleton so store.DB() opens the new database. The working directory is
+// restored and the connection closed on cleanup.
+//
+// The store package uses process-wide state, so tests using this helper must
+// not call t.Parallel.
+func StoreWorkspace(t *testing.T) {
+	t.Helper()
+
+	orig, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatalf("chdir: %v", err)
+	}
+	t.Cleanup(func() {
+		store.Reset()
+		os.Chdir(orig)
+	})
+
+	store.Reset()
+	if _, err := config.CreateDefault(); err != nil {
+		t.Fatalf("create config: %v", err)
+	}
+	if err := store.InitDB(config.DBPath()); err != nil {
+		t.Fatalf("InitDB: %v", err)
+	}
+	store.Reset()
+}
 
 // TempDB creates a temporary directory and returns a path for a test SQLite database.
 // It uses t.Cleanup to automatically remove the directory after the test.
