@@ -29,7 +29,7 @@ func TestCLI_Build(t *testing.T) {
 	}
 
 	// 3. Verify that the database now has symbols
-	// We can't easily check the DB from here without knowing the path, 
+	// We can't easily check the DB from here without knowing the path,
 	// but we can check if it exists in .codegraph/graph.db
 	if _, err := os.Stat(".codegraph/graph.db"); os.IsNotExist(err) {
 		t.Error("graph.db was not created after build")
