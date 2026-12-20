@@ -34,14 +34,18 @@ export default function Tabs({ items }: { items: TabItem[] }) {
           );
         })}
       </div>
-      <div
-        role="tabpanel"
-        id={`${baseId}-${current.id}-panel`}
-        aria-labelledby={`${baseId}-${current.id}-tab`}
-        className="pt-5"
-      >
-        {current.content}
-      </div>
+      {items.map((item) => (
+        <div
+          key={item.id}
+          role="tabpanel"
+          id={`${baseId}-${item.id}-panel`}
+          aria-labelledby={`${baseId}-${item.id}-tab`}
+          hidden={item.id !== current.id}
+          className="pt-5"
+        >
+          {item.content}
+        </div>
+      ))}
     </div>
   );
 }

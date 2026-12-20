@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import CopyCommand from "@/components/CopyCommand";
 import HeroGraph from "@/components/HeroGraph";
@@ -185,13 +186,13 @@ codegraph version`}</Pre>
     content: (
       <div className="space-y-4">
         <Pre>{`# replace <version> with the release you downloaded from the Releases page
-tar -xzf codegraph_<version>_linux_amd64.tar.gz
 sha256sum -c checksums.txt --ignore-missing
-sudo mv codegraph /usr/local/bin/
-codegraph version`}</Pre>
+tar -xzf codegraph_<version>_linux_amd64.tar.gz`}</Pre>
         <p className="text-sm text-muted">
-          Release archives are built for Linux amd64 only. Other platforms need a source build.
-          Once installed, <code>codegraph version --update</code> can update the binary.
+          Verify the archive against <code>checksums.txt</code>, extract it, then move the{" "}
+          <code>codegraph</code> binary onto your PATH. Release archives are built for Linux
+          amd64 only. Other platforms need a source build. Once installed,{" "}
+          <code>codegraph version --update</code> can update the binary.
         </p>
       </div>
     ),
@@ -207,6 +208,9 @@ export default function Home() {
             codegraph
           </a>
           <div className="flex items-center gap-5 text-sm text-muted">
+            <Link href="/docs/" className="hover:text-ink">
+              Docs
+            </Link>
             <a href="#install" className="hover:text-ink">
               Install
             </a>
@@ -233,12 +237,12 @@ export default function Home() {
             <div className="mt-8 flex flex-col gap-4">
               <CopyCommand command={INSTALL_CMD} />
               <div className="flex flex-wrap gap-3">
-                <a
-                  href="#install"
+                <Link
+                  href="/docs/quick-start/"
                   className="inline-flex items-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:opacity-90"
                 >
                   Get started
-                </a>
+                </Link>
                 <a
                   href={REPO}
                   rel="noopener noreferrer"
@@ -298,8 +302,7 @@ export default function Home() {
           title="Real output from this repository."
         >
           <p className="mb-8 max-w-3xl text-muted">
-            Each example was run against the CodeGraph source itself. Where a command could not
-            be captured, only the command is shown.
+            Each example was run against the CodeGraph source itself.
           </p>
           <Tabs items={showcaseTabs} />
         </Section>
