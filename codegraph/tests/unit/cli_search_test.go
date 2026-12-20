@@ -3,9 +3,13 @@ package unit
 import (
 	"os"
 	"testing"
+
+	"github.com/mukkss/CodeGraph_CLI/codegraph/tests/testutil"
 )
 
 func TestCLI_Search(t *testing.T) {
+	testutil.RequireOllama(t)
+
 	s := &CLITestSuite{}
 	s.Setup(t)
 	s.InitRepo(t)
