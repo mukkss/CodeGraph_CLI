@@ -1,10 +1,12 @@
 package testutil
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/config"
 	"github.com/mukkss/CodeGraph_CLI/codegraph/internal/store"
@@ -83,4 +85,17 @@ func GetFixturePath(t *testing.T, filename string) string {
 	}
 
 	return abs
+}
+
+// RequireOllama skips the calling test unless a local Ollama server accepts
+// TCP connections on localhost:11434 (checked with a ~1s timeout). Tests that
+// need real embeddings call this first so CI runners without Ollama skip
+// instead of failing.
+func RequireOllama(t *testing.T) {
+	t.Helper()
+	conn, err := net.DialTimeout("tcp", "localhost:11434", time.Second)
+	if err != nil {
+		t.Skip("Ollama not reachable; skipping")
+	}
+	conn.Close()
 }

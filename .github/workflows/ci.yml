@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Vet, unit tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # The evaluate suite is intentionally NOT run here. It is slow and
+      # needs external test repositories, so it is run manually instead.
+      - name: Vet
+        run: go vet ./codegraph/...
+
+      - name: Unit tests
+        run: go test ./codegraph/tests/unit/ -count=1
+
+      # Output is discarded: the repo root contains a `codegraph/` directory,
+      # so a default `go build ./codegraph` fails trying to write a binary
+      # with that same name.
+      - name: Build
+        run: go build -o /dev/null ./codegraph
