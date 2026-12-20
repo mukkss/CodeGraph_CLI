@@ -158,15 +158,6 @@ func InitDB(path string) error {
 	CREATE INDEX IF NOT EXISTS idx_files_path      ON files(path);
 	CREATE INDEX IF NOT EXISTS idx_edges_src       ON edges(from_symbol);
 	CREATE INDEX IF NOT EXISTS idx_edges_dst       ON edges(to_symbol);
-
-	-- Qualified name indexes (Phase 13: graph correctness)
-	CREATE UNIQUE INDEX IF NOT EXISTS idx_symbols_qn     ON symbols(qualified_name)
-		WHERE qualified_name != '';
-	CREATE INDEX IF NOT EXISTS idx_symbols_file_id        ON symbols(file_id);
-	CREATE INDEX IF NOT EXISTS idx_edges_src_qual         ON edges(source_qualified);
-	CREATE INDEX IF NOT EXISTS idx_edges_dst_qual         ON edges(target_qualified);
-	CREATE INDEX IF NOT EXISTS idx_edges_target_kind      ON edges(target_qualified, kind);
-	CREATE INDEX IF NOT EXISTS idx_edges_source_kind      ON edges(source_qualified, kind);
 	`
 
 	if _, err = conn.Exec(schema); err != nil {
@@ -194,6 +185,22 @@ func InitDB(path string) error {
 				return fmt.Errorf("migration failed (%s.%s): %w", m.table, m.column, err)
 			}
 		}
+	}
+
+	// Qualified-name indexes reference columns that legacy databases only gain
+	// through the migrations above, so they must be created after them.
+	qnIndexes := `
+	-- Qualified name indexes (Phase 13: graph correctness)
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_symbols_qn     ON symbols(qualified_name)
+		WHERE qualified_name != '';
+	CREATE INDEX IF NOT EXISTS idx_symbols_file_id        ON symbols(file_id);
+	CREATE INDEX IF NOT EXISTS idx_edges_src_qual         ON edges(source_qualified);
+	CREATE INDEX IF NOT EXISTS idx_edges_dst_qual         ON edges(target_qualified);
+	CREATE INDEX IF NOT EXISTS idx_edges_target_kind      ON edges(target_qualified, kind);
+	CREATE INDEX IF NOT EXISTS idx_edges_source_kind      ON edges(source_qualified, kind);
+	`
+	if _, err = conn.Exec(qnIndexes); err != nil {
+		return fmt.Errorf("creating qualified name indexes: %w", err)
 	}
 
 	// Create FTS5 virtual table for porter-stemmed search (Phase 12).

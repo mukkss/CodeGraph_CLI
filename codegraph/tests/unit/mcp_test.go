@@ -158,11 +158,7 @@ func TestMCP_GetCallers_SameFile(t *testing.T) {
 	}
 }
 
-const bugCrossFileEdges = "BUG: cross-file call edges have to_symbol=0 (ResolveBareEdges only rewrites target_qualified), " +
-	"so GetCallers/GetCallees/GetAllCallEdges, which join on to_symbol, never see them"
-
 func TestMCP_GetCallers_CrossFile(t *testing.T) {
-	t.Skip(bugCrossFileEdges)
 	mcpFixture(t)
 
 	out, err := callTool(t, "get_callers", `{"symbol":"Hash"}`)
@@ -201,7 +197,6 @@ func TestMCP_GetCallees_SameFile(t *testing.T) {
 }
 
 func TestMCP_GetCallees_CrossFile(t *testing.T) {
-	t.Skip(bugCrossFileEdges)
 	mcpFixture(t)
 
 	out, err := callTool(t, "get_callees", `{"symbol":"Login"}`)
@@ -228,7 +223,6 @@ func TestMCP_GetCallees_None(t *testing.T) {
 }
 
 func TestMCP_GetImpactRadius_DirectAndTransitive(t *testing.T) {
-	t.Skip(bugCrossFileEdges)
 	mcpFixture(t)
 
 	out, err := callTool(t, "get_impact_radius", `{"symbol":"Hash"}`)
@@ -247,10 +241,9 @@ func TestMCP_GetImpactRadius_DirectAndTransitive(t *testing.T) {
 	}
 }
 
-// BUG: store.GetTransitiveCallersQN walks edges in both directions, so the
-// "transitive callers" of Main include its callees (Login, Hash, ...).
+// Regression: GetTransitiveCallersQN used to walk edges in both directions, so
+// the "transitive callers" of Main included its callees (Login, Hash, ...).
 func TestMCP_GetImpactRadius_NoCallers(t *testing.T) {
-	t.Skip("BUG: GetTransitiveCallersQN is bidirectional, so impact radius of Main lists its callees")
 	mcpFixture(t)
 
 	out, err := callTool(t, "get_impact_radius", `{"symbol":"Main"}`)

@@ -95,19 +95,20 @@ func TestStoreSearch_LikeFallbackWhenFTSNotRebuilt(t *testing.T) {
 }
 
 func TestStoreSearch_FTSStemmingAfterRebuild(t *testing.T) {
-	t.Skip("BUG: FTS5 porter-stemmed matches are dropped by scoreResults (score==0 is filtered), so stemmed-only hits such as 'validating' -> 'validate' return nothing even though fts5Search matches them")
-
 	testutil.StoreWorkspace(t)
 	seedSearchFile(t)
 	store.RebuildFTS()
 
 	// Porter stemming: "validating" and "validate" share the stem "valid".
+	// The FTS5 unicode61 tokenizer does not split camelCase, so ValidateToken is
+	// indexed as the single token "validatetoken" and is not a stemmed match; the
+	// stemmed hit is the symbol named "validate".
 	got, err := store.SearchSymbols("validating", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if indexOf(names(got), "ValidateToken") < 0 {
-		t.Errorf("stemmed FTS query did not match ValidateToken: %v", names(got))
+	if indexOf(names(got), "validate") < 0 {
+		t.Errorf("stemmed FTS query did not match validate: %v", names(got))
 	}
 }
 

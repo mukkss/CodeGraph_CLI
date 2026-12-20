@@ -137,8 +137,6 @@ func TestStoreSchema_FilesPathIsUnique(t *testing.T) {
 }
 
 func TestStoreSchema_InitDBMigratesLegacySymbolsTable(t *testing.T) {
-	t.Skip("BUG: InitDB runs CREATE INDEX idx_symbols_qn ON symbols(qualified_name) before the column migrations, so a legacy symbols table without qualified_name fails with 'no such column'")
-
 	// Legacy database: symbols table predates qualified_name/parent_name.
 	dbPath := filepath.Join(t.TempDir(), "legacy.db")
 	legacy, err := sql.Open("sqlite", dbPath)

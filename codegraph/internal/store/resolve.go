@@ -30,9 +30,10 @@ func ResolveBareEdges() (int, error) {
 	// 1. Build name → []qualified_name lookup from symbols table
 	nameToQN := make(map[string][]string)
 	qnToFile := make(map[string]string) // qualified_name → file_path
+	qnToID := make(map[string]int64)    // qualified_name → symbols.id
 
 	rows, err := db.Query(`
-		SELECT s.name, s.qualified_name, f.path
+		SELECT s.id, s.name, s.qualified_name, f.path
 		FROM symbols s
 		JOIN files f ON f.id = s.file_id
 		WHERE s.qualified_name != ''
@@ -43,12 +44,14 @@ func ResolveBareEdges() (int, error) {
 	defer rows.Close()
 
 	for rows.Next() {
+		var id int64
 		var name, qn, filePath string
-		if err := rows.Scan(&name, &qn, &filePath); err != nil {
+		if err := rows.Scan(&id, &name, &qn, &filePath); err != nil {
 			continue
 		}
 		nameToQN[name] = append(nameToQN[name], qn)
 		qnToFile[qn] = filePath
+		qnToID[qn] = id
 	}
 	rows.Close()
 
@@ -92,7 +95,9 @@ func ResolveBareEdges() (int, error) {
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.Prepare(`UPDATE edges SET target_qualified = ? WHERE id = ?`)
+	// Set to_symbol together with target_qualified: the caller/callee queries
+	// join on to_symbol, so a resolved cross-file edge must carry the id too.
+	stmt, err := tx.Prepare(`UPDATE edges SET target_qualified = ?, to_symbol = ? WHERE id = ?`)
 	if err != nil {
 		return 0, err
 	}
@@ -116,7 +121,7 @@ func ResolveBareEdges() (int, error) {
 		}
 
 		if resolvedQN != "" {
-			if _, err := stmt.Exec(resolvedQN, e.id); err != nil {
+			if _, err := stmt.Exec(resolvedQN, qnToID[resolvedQN], e.id); err != nil {
 				continue
 			}
 			resolved++
@@ -256,7 +261,7 @@ func GetStats() (files, symbols, edges int, err error) {
 }
 
 // GetTransitiveCallersQN uses a recursive CTE with qualified names for
-// bidirectional impact analysis. This replaces the old BFS-by-bare-name approach.
+// caller-direction impact analysis. This replaces the old BFS-by-bare-name approach.
 func GetTransitiveCallersQN(qualifiedName string, maxDepth int) ([]string, error) {
 	db, err := DB()
 	if err != nil {
@@ -274,8 +279,8 @@ func GetTransitiveCallersQN(qualifiedName string, maxDepth int) ([]string, error
 		return nil, nil // Seed symbol does not exist
 	}
 
-	// Bidirectional recursive CTE: follows both forward (callees) and
-	// reverse (callers) edges via qualified names.
+	// Recursive CTE over reverse (caller) edges only: from the seed, follow
+	// edges whose target is the current node back to their source.
 	rows, err := db.Query(`
 		WITH RECURSIVE impacted(qn, depth) AS (
 			SELECT ?, 0
@@ -284,14 +289,9 @@ func GetTransitiveCallersQN(qualifiedName string, maxDepth int) ([]string, error
 			FROM impacted i
 			JOIN edges e ON e.target_qualified = i.qn
 			WHERE i.depth < ? AND e.source_qualified != ''
-			UNION
-			SELECT e.target_qualified, i.depth + 1
-			FROM impacted i
-			JOIN edges e ON e.source_qualified = i.qn
-			WHERE i.depth < ? AND e.target_qualified != ''
 		)
 		SELECT DISTINCT qn FROM impacted WHERE qn != ? LIMIT 500
-	`, qualifiedName, maxDepth, maxDepth, qualifiedName)
+	`, qualifiedName, maxDepth, qualifiedName)
 	if err != nil {
 		// Fallback: if recursive CTE fails (e.g., old SQLite), return empty
 		if isCTEError(err) {

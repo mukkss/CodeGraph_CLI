@@ -24,7 +24,9 @@ func SearchSymbols(query string, limit int) ([]Symbol, error) {
 	// 1. Try FTS5 Search first (porter stemmed, fast)
 	results, err := fts5Search(tokens, limit)
 	if err == nil && len(results) > 0 {
-		ranked := scoreResults(results, tokens, query)
+		// Keep zero-score hits: FTS5 matched them on a porter stem
+		// (e.g. "validating" -> "valid"), which the heuristic score cannot see.
+		ranked := scoreResults(results, tokens, query, true)
 		return limitResults(ranked, limit), nil
 	}
 
@@ -44,7 +46,7 @@ func SearchSymbols(query string, limit int) ([]Symbol, error) {
 	}
 
 	// Score and rank.
-	ranked := scoreResults(candidates, tokens, query)
+	ranked := scoreResults(candidates, tokens, query, false)
 	return limitResults(ranked, limit), nil
 }
 
@@ -207,9 +209,11 @@ func fetchCandidates(tokens []string, limit int) ([]Symbol, error) {
 }
 
 // scoreResults applies heuristic ranking (Exact, Prefix, Path, KindBoost, Degree).
-func scoreResults(candidates []Symbol, tokens []string, rawQuery string) []SearchResult {
+// When keepZero is true, candidates with no heuristic score are still returned
+// (used for FTS5 hits, which may match only via stemming).
+func scoreResults(candidates []Symbol, tokens []string, rawQuery string, keepZero bool) []SearchResult {
 	degrees, _ := fetchDegreeMap()
-	
+
 	hasDottedPath := strings.Contains(rawQuery, ".")
 	hasPascalCase := isPascalCase(rawQuery)
 	hasSnakeCase := isSnakeCase(rawQuery)
@@ -243,7 +247,7 @@ func scoreResults(candidates []Symbol, tokens []string, rawQuery string) []Searc
 			} else if strings.Contains(nameLower, tok) {
 				score += 20
 			}
-			
+
 			if strings.Contains(pathLower, tok) {
 				score += 10
 			}
@@ -264,7 +268,7 @@ func scoreResults(candidates []Symbol, tokens []string, rawQuery string) []Searc
 			score += int(math.Min(float64(degree/5*2), 20))
 		}
 
-		if score > 0 {
+		if score > 0 || keepZero {
 			scored = append(scored, SearchResult{Symbol: c, Score: score})
 		}
 	}
