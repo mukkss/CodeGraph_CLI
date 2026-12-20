@@ -9,25 +9,21 @@ query the graph directly.
 
 ## Features
 
-- **Incremental indexing.** `build` re-parses only files whose SHA-256 hash changed.
-  `build --force` rebuilds everything.
-- **Tree-sitter parsing** for 11 language adapters (see [Supported languages](#supported-languages)).
-- **Caller and impact tracing.** `trace` walks callers breadth-first up to `--depth`,
-  lists callees with `--downstream`, and computes transitive blast radius with `--full`.
-- **Shortest call path** between two symbols with `path`, optionally following edges in
-  either direction.
-- **Task-scoped context.** `context "<task>"` returns the files, symbols and call edges
-  most relevant to a natural-language task.
-- **Architecture and security audit.** `audit` reports circular dependencies, god files,
-  functional modules (Louvain community detection) and call paths from unprotected entry
-  points to sensitive symbols. Drift is compared against stored snapshots.
-- **Diff-aware impact.** `audit --diff <base-ref>` reports the callers and dependents
-  affected by files changed since a git ref.
-- **Dead-code report.** `deadcode` lists symbols with no inbound call or reference edges.
-- **Graph export** to interactive HTML, JSON, GraphML, SVG and Cypher.
-- **MCP server** over stdio with eight query tools, and an `install` command that writes
-  a `.mcp.json` for your IDE.
-- **Optional semantic search** over embeddings from a local Ollama server.
+- **Indexing with tree-sitter** for 11 languages: Go, Python, JavaScript, TypeScript, Java,
+  Rust, C, C++, C#, Ruby and Kotlin. `build` re-parses only files whose SHA-256 hash changed.
+- **Semantic search** over symbol embeddings with `search`. It needs Ollama; see
+  [Semantic search](#semantic-search).
+- **Callers and callees** with `trace`, including transitive blast radius with `--full`.
+- **Impact analysis** of uncommitted or branch changes with `audit --diff <base-ref>`.
+- **Shortest call path** between two symbols with `path`.
+- **Dead-code report** with `deadcode`.
+- **Audit**: circular dependencies and god files, functional modules, and a name-based
+  scan for call paths from auth functions to sensitive symbols.
+- **Task context** for AI prompts with `context "<task>"`.
+- **Export** to interactive HTML, JSON, GraphML, SVG and Cypher.
+- **MCP server** over stdio with eight query tools, and `install` to write a `.mcp.json`.
+- **`serve --watch`** rebuilds the graph in the background when source files change.
+- **Optional embeddings** from a local Ollama server, used by `build --embed` and `search`.
 
 ## Installation
 
@@ -54,13 +50,22 @@ codegraph version
 Running `go build -o codegraph .` from the repository root fails, because the root has
 no main package.
 
+### With go install
+
+```sh
+go install github.com/mukkss/CodeGraph_CLI/codegraph@latest
+```
+
+This builds the `codegraph` binary into `$GOBIN` (or `$GOPATH/bin`). `@latest` resolves to
+the newest tagged release. Binaries built this way report the version as `dev`.
+
 ### Release binaries
 
 Tags matching `v*` trigger `.github/workflows/release.yml`, which runs GoReleaser
 (`.goreleaser.yaml`) and publishes to the GitHub Releases page of `mukkss/CodeGraph_CLI`.
 The current configuration builds:
 
-- `linux/amd64` only.
+- `linux/amd64` only. Other platforms need a source build.
 - An archive named `codegraph_<version>_linux_amd64` containing `README.md` and `LICENSE`.
 - A `checksums.txt` file. `codegraph version --update` verifies the archive against it
   when present.
@@ -75,16 +80,18 @@ Run these from the root of the repository you want to analyze:
 ```sh
 codegraph init                        # create .codegraph/ and a .gitignore entry
 codegraph build                       # index the repository
-codegraph search "token refresh"      # semantic search (needs Ollama, see below)
 codegraph context "fix login bug"     # minimal context for a task
 codegraph trace Login                 # direct callers of Login
-codegraph audit --diff main           # impact of the changes on this branch
+codegraph trace Login --downstream    # what Login calls
+codegraph audit --diff main           # impact of the changes since main
 codegraph path Entry Leaf             # shortest call chain from Entry to Leaf
 codegraph deadcode                    # unreferenced symbols
 codegraph export --format html        # write codegraph.html
 ```
 
-`search` only works after embeddings are generated (see [Semantic search](#semantic-search)).
+`search` is left out of the quick start because it needs embeddings first; see
+[Semantic search](#semantic-search). Replace `Login`, `Entry`, `Leaf` and the context task
+with names from your own code. The commands were checked against a small Go repository.
 
 ## Command reference
 
@@ -352,6 +359,25 @@ to its working directory.
 
 Add `"--watch"` to `args` to rebuild the graph automatically while the server runs.
 
+### serve --watch
+
+`serve --watch` starts a file watcher next to the MCP server. It watches the working
+directory, which is also the directory `build` scans, and runs `codegraph build` as a
+subprocess when a file changes:
+
+- Only files with an extension of a supported language trigger a rebuild.
+- Directories named in `ignore` (for example `.git`, `.codegraph`, `node_modules`) are
+  skipped at any depth, and events inside them are ignored.
+- A rebuild starts 300ms after the last relevant event, so a burst of saves produces one
+  rebuild.
+- At most one rebuild runs at a time. Changes made during a rebuild cause one follow-up
+  rebuild.
+- Deleted files and newly created directories are picked up.
+- When the MCP server exits, the watcher stops. A rebuild that is already running is
+  allowed to finish first.
+
+The watcher writes its progress to the log, not to the MCP stdout stream.
+
 The server reports protocol version `2024-11-05` and advertises the `tools` capability.
 
 ### Tools
@@ -597,10 +623,9 @@ go vet ./...
 
 - **`search` and `build --embed` require Ollama.** `ollama` is the only embedding
   provider.
-- **PHP is not parsed.** It appears only in the `serve --watch` trigger list.
+- **PHP is not parsed.** It has no extension mapping and no adapter, so PHP files are not
+  indexed.
 - **Release binaries are Linux amd64 only.** Other platforms need a source build.
-- **`serve --watch` watches only directories that exist at startup.** Directories created
-  later are not watched until the server restarts.
 - **Call resolution is static.** Dynamic dispatch, reflection and string-based lookup
   are not followed, which affects `trace`, `path`, `deadcode` and impact results.
 - **`deadcode` and the security scan are heuristics.** Review their findings before
