@@ -9,7 +9,7 @@ query the graph directly.
 
 ## Features
 
-- **Indexing with tree-sitter** for 11 languages: Go, Python, JavaScript, TypeScript, Java,
+- **Indexing with tree-sitter** for 12 languages: Go, Python, JavaScript, TypeScript, Java,
   Rust, C, C++, C#, Ruby, Kotlin and PHP. `build` re-parses only files whose SHA-256 hash changed.
   The default `config.yaml` written by `init` sets `languages` to Go, Python, JavaScript,
   TypeScript and Java, so the other languages are skipped until you add them to that list.
@@ -496,8 +496,9 @@ indexed.
 | Kotlin | `.kt` | `kotlin_adapter.go` |
 | PHP | `.php` | `php_adapter.go` |
 
-PHP extracts functions, classes, interfaces, traits (reported as classes), and methods with
-their enclosing class or trait as `ParentName`. Calls are recorded for plain function calls,
+PHP extracts functions, classes, interfaces, traits and enums (reported as classes), and methods
+with their enclosing class, trait or enum as `ParentName`. Qualified calls (`\App\helper()`,
+`Foo\bar()`) are recorded under their final name, `helper` and `bar`. Calls are recorded for plain function calls,
 `$obj->method()`, `$obj?->method()` and `Class::method()`. Dynamic calls (`$fn()`,
 `call_user_func`, `$obj->$name()`) are not followed. `use` imports are not indexed.
 

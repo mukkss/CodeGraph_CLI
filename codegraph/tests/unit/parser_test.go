@@ -157,8 +157,8 @@ func TestParser_SymbolsPerFixture(t *testing.T) {
 			"App:class", "Config:class", "main:function", "process:function", "start:function",
 		}},
 		{"php", "sample_php.php", []string{
-			"Loggable:class", "Repository:interface", "UserService:class", "find:method",
-			"helper:function", "load:method", "log:method", "main:function",
+			"Loggable:class", "Repository:interface", "Status:class", "UserService:class", "find:method",
+			"helper:function", "label:method", "load:method", "log:method", "main:function",
 		}},
 	}
 
@@ -199,7 +199,10 @@ func TestParser_CallsPerFixture(t *testing.T) {
 		{"csharp", "sample_csharp.cs", [][2]string{{"Run", "Log"}, {"Run", "Console.WriteLine"}}},
 		{"ruby", "sample_ruby.rb", [][2]string{{"log", "format"}, {"log", "puts"}, {"format", "upcase"}}},
 		{"kotlin", "sample_kotlin.kt", [][2]string{{"start", "process"}, {"main", "start"}, {"main", "App"}}},
-		{"php", "sample_php.php", [][2]string{{"find", "log"}, {"find", "load"}, {"load", "helper"}, {"main", "find"}, {"main", "helper"}}},
+		{"php", "sample_php.php", [][2]string{
+			{"find", "log"}, {"find", "load"}, {"load", "helper"}, {"main", "find"}, {"main", "helper"},
+			{"load", "from"}, {"main", "format"},
+		}},
 	}
 
 	engine := newTestEngine()
@@ -258,11 +261,47 @@ func TestParser_PHPMethodParentName(t *testing.T) {
 			parents[s.Name] = s.ParentName
 		}
 	}
-	want := map[string]string{"find": "UserService", "load": "UserService", "log": "Loggable"}
+	want := map[string]string{"find": "UserService", "load": "UserService", "log": "Loggable", "label": "Status"}
 	for name, parent := range want {
 		if parents[name] != parent {
 			t.Errorf("method %s: want ParentName %s, got %q", name, parent, parents[name])
 		}
+	}
+}
+
+// TestParser_PHPCalleeNames checks that qualified, static and nullsafe calls
+// are recorded under their final name segment, with no namespace or receiver
+// text left in the callee.
+func TestParser_PHPCalleeNames(t *testing.T) {
+	engine := newTestEngine()
+	_, calls := parseFixture(t, engine, "php", "sample_php.php")
+
+	for _, c := range calls {
+		if strings.ContainsAny(c.Callee, `\:$>-`) {
+			t.Errorf("callee %q should be a bare name, caller %s", c.Callee, c.Caller)
+		}
+	}
+
+	// Namespaced call \App\helper(3) in main must link to helper, not \App\helper.
+	// Util\format(5) must link to format.
+	// Nullsafe $svc?->find(4) must link to find.
+	count := map[string]int{}
+	for _, c := range calls {
+		if c.Caller == "main" {
+			count[c.Callee]++
+		}
+	}
+	if count["helper"] != 2 {
+		t.Errorf("main -> helper: want 2 call sites (plain and \\App\\helper), got %d", count["helper"])
+	}
+	if count["find"] != 2 {
+		t.Errorf("main -> find: want 2 call sites (-> and ?->), got %d", count["find"])
+	}
+	if count["format"] != 1 {
+		t.Errorf("main -> format: want 1 call site (Util\\format), got %d", count["format"])
+	}
+	if !hasCall(calls, "load", "from") {
+		t.Errorf("expected static call Status::from recorded as load -> from; calls: %+v", calls)
 	}
 }
 

@@ -8,8 +8,10 @@ import (
 
 // PHPAdapter handles PHP source files.
 //
-// Traits are reported as KindClass because the parser has no trait kind; they
-// enclose their methods the same way classes do. Dynamic calls such as
+// Traits and enums are reported as KindClass because the parser has no trait
+// or enum kind; they enclose their methods the same way classes do. Qualified
+// calls such as \App\helper() are recorded under their final name segment.
+// Dynamic calls such as
 // $fn(), call_user_func() and $obj->$name() have no static callee name and
 // are not recorded.
 type PHPAdapter struct {
@@ -26,6 +28,7 @@ func NewPHPAdapter() *PHPAdapter {
 					{NodeType: "function_definition", Kind: parser.KindFunction},
 					{NodeType: "class_declaration", Kind: parser.KindClass},
 					{NodeType: "trait_declaration", Kind: parser.KindClass},
+					{NodeType: "enum_declaration", Kind: parser.KindClass},
 					{NodeType: "interface_declaration", Kind: parser.KindInterface},
 					{NodeType: "method_declaration", Kind: parser.KindMethod},
 				},

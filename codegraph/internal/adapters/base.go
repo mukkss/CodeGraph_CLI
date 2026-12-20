@@ -296,6 +296,11 @@ func (b *BaseAdapter) resolveCallee(funcNode *sitter.Node, content []byte) strin
 			return fieldNode.Content(content)
 		}
 
+	// PHP: \App\helper() / Foo\bar(): the callee is the final name segment
+	case "qualified_name":
+		raw := funcNode.Content(content)
+		return raw[strings.LastIndex(raw, `\`)+1:]
+
 	// Rust: path::to::func()
 	case "scoped_identifier":
 		nameNode := funcNode.ChildByFieldName("name")

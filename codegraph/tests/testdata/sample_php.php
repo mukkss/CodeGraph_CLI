@@ -15,6 +15,16 @@ trait Loggable
     }
 }
 
+enum Status: string
+{
+    case Active = 'active';
+
+    public function label(): string
+    {
+        return strtoupper($this->value);
+    }
+}
+
 class UserService implements Repository
 {
     use Loggable;
@@ -27,6 +37,7 @@ class UserService implements Repository
 
     private function load(int $id)
     {
+        Status::from('active');
         return helper($id);
     }
 }
@@ -40,5 +51,8 @@ function main(): void
 {
     $svc = new UserService();
     $svc->find(1);
+    $svc?->find(4);
     helper(2);
+    \App\helper(3);
+    Util\format(5);
 }
