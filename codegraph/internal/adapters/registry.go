@@ -18,6 +18,7 @@ var Registry = map[string]func() parser.LanguageAdapter{
 	"csharp":     func() parser.LanguageAdapter { return NewCSharpAdapter() },
 	"ruby":       func() parser.LanguageAdapter { return NewRubyAdapter() },
 	"kotlin":     func() parser.LanguageAdapter { return NewKotlinAdapter() },
+	"php":        func() parser.LanguageAdapter { return NewPHPAdapter() },
 }
 
 // RegisterAll wires all adapters from the Registry into the engine.

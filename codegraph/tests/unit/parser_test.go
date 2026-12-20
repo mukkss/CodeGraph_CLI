@@ -81,6 +81,7 @@ func TestParser_MultiLanguageFixtures(t *testing.T) {
 		{"csharp", "sample_csharp.cs", 3, 1, []string{"Service", "Run"}},
 		{"ruby", "sample_ruby.rb", 4, 1, []string{"Logger", "log"}},
 		{"kotlin", "sample_kotlin.kt", 4, 1, []string{"App", "main"}},
+		{"php", "sample_php.php", 8, 3, []string{"UserService", "find", "helper"}},
 	}
 
 	engine := newTestEngine()
@@ -155,6 +156,10 @@ func TestParser_SymbolsPerFixture(t *testing.T) {
 		{"kotlin", "sample_kotlin.kt", []string{
 			"App:class", "Config:class", "main:function", "process:function", "start:function",
 		}},
+		{"php", "sample_php.php", []string{
+			"Loggable:class", "Repository:interface", "UserService:class", "find:method",
+			"helper:function", "load:method", "log:method", "main:function",
+		}},
 	}
 
 	engine := newTestEngine()
@@ -194,6 +199,7 @@ func TestParser_CallsPerFixture(t *testing.T) {
 		{"csharp", "sample_csharp.cs", [][2]string{{"Run", "Log"}, {"Run", "Console.WriteLine"}}},
 		{"ruby", "sample_ruby.rb", [][2]string{{"log", "format"}, {"log", "puts"}, {"format", "upcase"}}},
 		{"kotlin", "sample_kotlin.kt", [][2]string{{"start", "process"}, {"main", "start"}, {"main", "App"}}},
+		{"php", "sample_php.php", [][2]string{{"find", "log"}, {"find", "load"}, {"load", "helper"}, {"main", "find"}, {"main", "helper"}}},
 	}
 
 	engine := newTestEngine()
@@ -238,6 +244,24 @@ func TestParser_GoMethodParentName(t *testing.T) {
 	for _, name := range []string{"FindByID", "Save"} {
 		if parents[name] != "InMemoryRepo" {
 			t.Errorf("method %s: want ParentName InMemoryRepo, got %q", name, parents[name])
+		}
+	}
+}
+
+func TestParser_PHPMethodParentName(t *testing.T) {
+	engine := newTestEngine()
+	symbols, _ := parseFixture(t, engine, "php", "sample_php.php")
+
+	parents := map[string]string{}
+	for _, s := range symbols {
+		if s.Kind == parser.KindMethod {
+			parents[s.Name] = s.ParentName
+		}
+	}
+	want := map[string]string{"find": "UserService", "load": "UserService", "log": "Loggable"}
+	for name, parent := range want {
+		if parents[name] != parent {
+			t.Errorf("method %s: want ParentName %s, got %q", name, parent, parents[name])
 		}
 	}
 }

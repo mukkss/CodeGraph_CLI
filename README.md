@@ -10,7 +10,7 @@ query the graph directly.
 ## Features
 
 - **Indexing with tree-sitter** for 11 languages: Go, Python, JavaScript, TypeScript, Java,
-  Rust, C, C++, C#, Ruby and Kotlin. `build` re-parses only files whose SHA-256 hash changed.
+  Rust, C, C++, C#, Ruby, Kotlin and PHP. `build` re-parses only files whose SHA-256 hash changed.
   The default `config.yaml` written by `init` sets `languages` to Go, Python, JavaScript,
   TypeScript and Java, so the other languages are skipped until you add them to that list.
 - **Semantic search** over symbol embeddings with `search`. It needs Ollama; see
@@ -494,8 +494,12 @@ indexed.
 | C# | `.cs` | `csharp_adapter.go` |
 | Ruby | `.rb` | `ruby_adapter.go` |
 | Kotlin | `.kt` | `kotlin_adapter.go` |
+| PHP | `.php` | `php_adapter.go` |
 
-PHP is not supported: it has no extension mapping and no adapter.
+PHP extracts functions, classes, interfaces, traits (reported as classes), and methods with
+their enclosing class or trait as `ParentName`. Calls are recorded for plain function calls,
+`$obj->method()`, `$obj?->method()` and `Class::method()`. Dynamic calls (`$fn()`,
+`call_user_func`, `$obj->$name()`) are not followed. `use` imports are not indexed.
 
 ## Output formats
 
@@ -625,8 +629,6 @@ go vet ./...
 
 - **`search` and `build --embed` require Ollama.** `ollama` is the only embedding
   provider.
-- **PHP is not parsed.** It has no extension mapping and no adapter, so PHP files are not
-  indexed.
 - **Release binaries are Linux amd64 only.** Other platforms need a source build.
 - **Call resolution is static.** Dynamic dispatch, reflection and string-based lookup
   are not followed, which affects `trace`, `path`, `deadcode` and impact results.

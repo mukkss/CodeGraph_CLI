@@ -282,7 +282,7 @@ func TestSupportedExtensions_FromRegistry(t *testing.T) {
 			t.Errorf("%s missing from supported extensions", ext)
 		}
 	}
-	if exts[".php"] {
-		t.Error(".php is listed but no adapter parses it")
+	if !exts[".php"] {
+		t.Error(".php missing from supported extensions")
 	}
 }
