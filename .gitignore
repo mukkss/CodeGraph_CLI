@@ -32,5 +32,5 @@ codegraph/codegraph
 scripts/
 python_eval/
 sample_python_test/
-codegraph/tests
-codegraph/evaluate
+
+codegraph/evaluate/test_repos/

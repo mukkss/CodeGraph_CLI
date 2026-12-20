@@ -1,67 +1,24 @@
 package community
 
 import (
-	"fmt"
 	"math/rand"
 )
 
-// partition runs multi-level modularity optimization (Louvain/Leiden core) on a connected graph.
+// partition runs single-level modularity optimization (Louvain local moving) on a connected graph.
 // Returns map[nodeID]communityID.
 func partition(g *Graph) map[string]int {
 	nodes := sortedNodes(g)
-	n := len(nodes)
-	if n == 0 {
+	if len(nodes) == 0 {
 		return nil
 	}
 
 	// Phase 1: Local Moving
 	part := localMoving(g)
 
-	// Phase 2: Aggregation (Multi-Level)
-	// If the number of communities is significantly smaller than nodes,
-	// we aggregate and recurse to find higher-level structures.
-	communities := make(map[int][]string)
-	for node, cid := range part {
-		communities[cid] = append(communities[cid], node)
-	}
-
-	if len(communities) == n || len(communities) <= 1 {
-		return part
-	}
-
-	// Build aggregate graph
-	aggNodes := make([]string, 0, len(communities))
-	cidToIdx := make(map[int]int)
-	for cid := range communities {
-		cidToIdx[cid] = len(aggNodes)
-		aggNodes = append(aggNodes, fmt.Sprintf("comm-%d", cid))
-	}
-
-	aggEdges := make([][2]string, 0)
-	for cid, members := range communities {
-		for _, node := range members {
-			for _, nb := range g.Edges[node] {
-				nbCid := part[nb]
-				if nbCid != cid {
-					aggEdges = append(aggEdges, [2]string{
-						aggNodes[cidToIdx[cid]],
-						aggNodes[cidToIdx[nbCid]],
-					})
-				}
-			}
-		}
-	}
-
-	aggGraph := BuildGraph(aggNodes, aggEdges)
-	aggPart := partition(aggGraph)
-
-	// Phase 3: Projection
-	finalPart := make(map[string]int)
-	for node, cid := range part {
-		finalPart[node] = aggPart[aggNodes[cidToIdx[cid]]]
-	}
-
-	return finalPart
+	// Phase 2 (multi-level aggregation) was removed: the aggregated graph
+	// dropped intra-community edge weight, so it always merged communities
+	// that were correctly separated at level 1 (see TestTwoClusters).
+	return part
 }
 
 // localMoving implements the first phase of Louvain: moving nodes to maximize modularity gain.
