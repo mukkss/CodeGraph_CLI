@@ -48,7 +48,7 @@ type fixtureFile struct {
 }
 
 // sym builds a top-level function symbol spanning three lines from line.
-func sym(path, name string, line int) parser.Symbol {
+func fixSym(path, name string, line int) parser.Symbol {
 	return parser.Symbol{
 		Name:  name,
 		Kind:  parser.KindFunction,

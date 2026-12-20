@@ -23,7 +23,7 @@ func mcpFixture(t *testing.T) {
 		{
 			Path: "auth/login.go", Lang: "go",
 			Content: "package auth\n\nfunc Login() {\n\tValidateToken()\n\tHash()\n}\n\nfunc Logout() {\n\tLogin()\n}\n",
-			Symbols: []parser.Symbol{sym("auth/login.go", "Login", 3), sym("auth/login.go", "Logout", 7)},
+			Symbols: []parser.Symbol{fixSym("auth/login.go", "Login", 3), fixSym("auth/login.go", "Logout", 7)},
 			Calls: []parser.Call{
 				call("auth/login.go", "Login", "ValidateToken"),
 				call("auth/login.go", "Login", "Hash"),
@@ -33,18 +33,18 @@ func mcpFixture(t *testing.T) {
 		{
 			Path: "auth/token.go", Lang: "go",
 			Content: "package auth\n\nfunc ValidateToken() {\n\tHash()\n}\n",
-			Symbols: []parser.Symbol{sym("auth/token.go", "ValidateToken", 3)},
+			Symbols: []parser.Symbol{fixSym("auth/token.go", "ValidateToken", 3)},
 			Calls:   []parser.Call{call("auth/token.go", "ValidateToken", "Hash")},
 		},
 		{
 			Path: "crypto/hash.go", Lang: "go",
 			Content: "package crypto\n\nfunc Hash() {}\n",
-			Symbols: []parser.Symbol{sym("crypto/hash.go", "Hash", 3)},
+			Symbols: []parser.Symbol{fixSym("crypto/hash.go", "Hash", 3)},
 		},
 		{
 			Path: "main.go", Lang: "go",
 			Content: "package main\n\nfunc Main() {\n\tLogin()\n}\n",
-			Symbols: []parser.Symbol{sym("main.go", "Main", 3)},
+			Symbols: []parser.Symbol{fixSym("main.go", "Main", 3)},
 			Calls:   []parser.Call{call("main.go", "Main", "Login")},
 		},
 	})

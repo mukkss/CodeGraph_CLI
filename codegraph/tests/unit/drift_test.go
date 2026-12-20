@@ -14,7 +14,7 @@ import (
 func sameFileFile(path string, names []string, calls [][2]string) fixtureFile {
 	f := fixtureFile{Path: path, Lang: "go"}
 	for i, n := range names {
-		f.Symbols = append(f.Symbols, sym(path, n, i*10+1))
+		f.Symbols = append(f.Symbols, fixSym(path, n, i*10+1))
 	}
 	for _, c := range calls {
 		f.Calls = append(f.Calls, call(path, c[0], c[1]))
@@ -239,9 +239,9 @@ func TestDrift_CrossFileCycleDetected(t *testing.T) {
 	t.Skip(bugCrossFileCycles)
 	openGraphFixture(t)
 	indexFixtures(t, []fixtureFile{
-		{Path: "a/a.go", Lang: "go", Symbols: []parser.Symbol{sym("a/a.go", "A", 1)},
+		{Path: "a/a.go", Lang: "go", Symbols: []parser.Symbol{fixSym("a/a.go", "A", 1)},
 			Calls: []parser.Call{call("a/a.go", "A", "B")}},
-		{Path: "b/b.go", Lang: "go", Symbols: []parser.Symbol{sym("b/b.go", "B", 1)},
+		{Path: "b/b.go", Lang: "go", Symbols: []parser.Symbol{fixSym("b/b.go", "B", 1)},
 			Calls: []parser.Call{call("b/b.go", "B", "A")}},
 	})
 
