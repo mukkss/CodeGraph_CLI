@@ -92,7 +92,7 @@ func rebuildGraph(ctx context.Context) error {
 		return err
 	}
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, exe, "build")
+	cmd := exec.Command(exe, "build") // not context-bound: an in-flight build is allowed to finish on shutdown, never SIGKILLed mid-write
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
