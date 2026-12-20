@@ -76,7 +76,6 @@ func TestCypher_LabelAndRelationSanitizing(t *testing.T) {
 
 // BUG: WriteCypher indexes n.Kind[:1] without a length check, so an empty kind panics.
 func TestCypher_EmptyKindDoesNotPanic(t *testing.T) {
-	t.Skip("BUG: WriteCypher panics on a node with an empty Kind (n.Kind[:1])")
 	nodes := []export.VisNode{{ID: "x", Label: "x", Kind: ""}}
 	out := filepath.Join(t.TempDir(), "g.cypher")
 	if err := export.WriteCypher(nodes, nil, out); err != nil {

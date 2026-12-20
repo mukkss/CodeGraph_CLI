@@ -308,7 +308,7 @@ func buildSummary(r *ContextResult, detailLevel string) string {
 			rawContent, readErr := os.ReadFile(f.Path)
 			if readErr == nil {
 				sb.WriteString(fmt.Sprintf("// %s\n", f.Path))
-				sb.Write(rawContent)
+				sb.WriteString(stripBoilerplate(string(rawContent)))
 				sb.WriteString("\n\n")
 			}
 		}
@@ -347,7 +347,7 @@ func buildSummary(r *ContextResult, detailLevel string) string {
 			sb.WriteString("\n\n")
 		} else if level == "light" {
 			sb.WriteString(fmt.Sprintf("File: %s\n", f.Path))
-			
+
 			if len(f.Imports) > 0 {
 				sb.WriteString("  Deps: ")
 				for i, imp := range f.Imports {
@@ -373,7 +373,7 @@ func buildSummary(r *ContextResult, detailLevel string) string {
 			sb.WriteString("\n")
 		} else {
 			sb.WriteString(fmt.Sprintf("File: %s (summary)\n", f.Path))
-			
+
 			if len(f.Imports) > 0 {
 				sb.WriteString("  Deps: ")
 				for i, imp := range f.Imports {
@@ -428,13 +428,13 @@ func buildSummary(r *ContextResult, detailLevel string) string {
 func stripBoilerplate(content string) string {
 	lines := strings.Split(content, "\n")
 	var out []string
-	
+
 	inImport := false
 	inHeader := true // Assume we start in a header
 
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		
+
 		// Strip license/copyright headers at the top
 		if inHeader {
 			if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "/*") || strings.HasPrefix(trimmed, "*") {

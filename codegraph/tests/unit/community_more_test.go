@@ -220,7 +220,6 @@ func TestNaming_KeywordFallback(t *testing.T) {
 // BUG: keyword ranking uses sort.Slice over map iteration, so equal counts
 // (parse=3, user=3 here) are ordered nondeterministically between calls.
 func TestNaming_KeywordTieIsDeterministic(t *testing.T) {
-	t.Skip("BUG: NameCommunity keyword tie-break depends on map iteration order")
 	nodes := []string{
 		"a/a.go::ParseUserConfig",
 		"b/b.go::ParseUserName",
@@ -246,7 +245,6 @@ func TestNaming_BareNamesFallBackToSharedUtility(t *testing.T) {
 // community, which is above the 30% "dominant class" cut-off, so an unrelated
 // class name wins over the keyword heuristic.
 func TestNaming_SmallCommunityDominantSymbolOverreach(t *testing.T) {
-	t.Skip("BUG: NameCommunity's dominant-symbol heuristic fires for any symbol in a community of <=3 nodes (1/3 > 0.3)")
 	nodes := []string{"a/a.go::ParseUserConfig", "b/b.go::LoadUserFile", "c/c.go::SaveOther"}
 	if got := community.NameCommunity(nodes); strings.HasSuffix(got, "-engine") {
 		t.Errorf("got %q, a tiny community should not be named after one symbol", got)
