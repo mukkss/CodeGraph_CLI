@@ -41,8 +41,10 @@ main package.
 Tags matching `v*` trigger the release workflow, which runs GoReleaser and publishes to the
 GitHub Releases page of `mukkss/CodeGraph_CLI`. The current configuration builds:
 
-- `linux/amd64` only. Other platforms need a source build.
-- An archive named `codegraph_<version>_linux_amd64.tar.gz` that contains `README.md` and
+- `linux/amd64`, `darwin/arm64` (Apple Silicon) and `darwin/amd64` (Intel). Other platforms
+  need a source build. The macOS binaries are not notarized, so macOS may block one
+  downloaded through a browser.
+- An archive per platform named `codegraph_<version>_<os>_<arch>.tar.gz` that contains `README.md` and
   `LICENSE`.
 - A `checksums.txt` file. `codegraph version --update` verifies the archive against it when
   the file is present.

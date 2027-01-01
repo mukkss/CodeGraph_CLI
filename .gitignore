@@ -34,3 +34,4 @@ python_eval/
 sample_python_test/
 
 codegraph/evaluate/test_repos/
+mac-dist/

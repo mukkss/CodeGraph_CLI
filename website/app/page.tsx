@@ -186,12 +186,14 @@ codegraph version`}</Pre>
     content: (
       <div className="space-y-4">
         <Pre>{`# replace <version> with the release you downloaded from the Releases page
+# <os>_<arch> is linux_amd64, darwin_arm64 or darwin_amd64
+# on macOS, use: shasum -a 256 -c checksums.txt --ignore-missing
 sha256sum -c checksums.txt --ignore-missing
-tar -xzf codegraph_<version>_linux_amd64.tar.gz`}</Pre>
+tar -xzf codegraph_<version>_<os>_<arch>.tar.gz`}</Pre>
         <p className="text-sm text-muted">
           Verify the archive against <code>checksums.txt</code>, extract it, then move the{" "}
           <code>codegraph</code> binary onto your PATH. Release archives are built for Linux
-          amd64 only. Other platforms need a source build. Once installed,{" "}
+          amd64 and macOS (Apple Silicon and Intel). Other platforms need a source build. Once installed,{" "}
           <code>codegraph version --update</code> can update the binary.
         </p>
       </div>
@@ -344,7 +346,7 @@ export default function Home() {
         <Section id="install" eyebrow="Install" title="Pick the route that fits your machine.">
           <Tabs items={installTabs} />
           <ul className="mt-8 grid gap-2 text-sm text-muted md:grid-cols-2">
-            <li>Release binaries are Linux amd64 only.</li>
+            <li>Release binaries cover Linux amd64 and macOS only.</li>
             <li>Source builds need Go 1.25 or newer and a C toolchain.</li>
             <li>
               Ollama is optional. It is needed only for <code className="font-mono text-ink">search</code>{" "}

@@ -29,6 +29,8 @@ archives:
 
 checksum:
   name_template: "checksums.txt"
+  extra_files:
+    - glob: ./mac-dist/*.tar.gz
 
 changelog:
   sort: asc
@@ -46,4 +48,6 @@ release:
     name: CodeGraph_CLI
   draft: false
   prerelease: auto
+  extra_files:
+    - glob: ./mac-dist/*.tar.gz
   name_template: "CodeGraph CLI {{.Version}}"
