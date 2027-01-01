@@ -6,7 +6,7 @@ order: 9
 
 - **`search` and `build --embed` require Ollama.** `ollama` is the only embedding provider.
   Everything else works without it.
-- **Release binaries are Linux amd64 only.** Other platforms need a source build. See
+- **Release binaries cover Linux amd64 and macOS only.** Other platforms need a source build. See
   [Installation](/docs/installation/).
 - **Call resolution is static.** Dynamic dispatch, reflection and string-based lookup are not
   followed. This affects `trace`, `path`, `deadcode` and impact results.

@@ -67,8 +67,10 @@ Tags matching `v*` trigger `.github/workflows/release.yml`, which runs GoRelease
 (`.goreleaser.yaml`) and publishes to the GitHub Releases page of `mukkss/CodeGraph_CLI`.
 The current configuration builds:
 
-- `linux/amd64` only. Other platforms need a source build.
-- An archive named `codegraph_<version>_linux_amd64.tar.gz` containing `README.md` and `LICENSE`.
+- `linux/amd64`, `darwin/arm64` (Apple Silicon) and `darwin/amd64` (Intel). Other platforms
+  need a source build. The macOS binaries are not notarized, so macOS may block one
+  downloaded through a browser.
+- An archive per platform named `codegraph_<version>_<os>_<arch>.tar.gz` containing `README.md` and `LICENSE`.
 - A `checksums.txt` file. `codegraph version --update` verifies the archive against it
   when present.
 
@@ -626,7 +628,7 @@ go vet ./...
 
 - **`search` and `build --embed` require Ollama.** `ollama` is the only embedding
   provider.
-- **Release binaries are Linux amd64 only.** Other platforms need a source build.
+- **Release binaries cover Linux amd64 and macOS only.** Other platforms need a source build.
 - **Call resolution is static.** Dynamic dispatch, reflection and string-based lookup
   are not followed, which affects `trace`, `path`, `deadcode` and impact results.
 - **`deadcode` and the security scan are heuristics.** Review their findings before
